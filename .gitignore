@@ -1,11 +1,7 @@
-#Specific folders with data too big for git
-shared/ressim_output/*
+# External datasets and temporary working files
 shared/temp_data/*
 shared/datasets_sharepoint/*
 **/data_temp/*
-
-#Don't output plots/tables (too big for git)
-MAX_FIRO_SPACE/out/*.pkl
 
 # ---> Python
 
@@ -125,12 +121,6 @@ dmypy.json
 .pyre/
 
 
-# Generated results and caches for the separated analysis workflows
-/RULE_CURVE_WORKSHOP/outputs/*
-/DELAYED_DRAWDOWN_SCREENING/outputs/*
-!/RULE_CURVE_WORKSHOP/outputs/README.md
-!/DELAYED_DRAWDOWN_SCREENING/outputs/README.md
-
 # Keep directory documentation when external datasets are ignored
 !/shared/temp_data/README.txt
 !/shared/datasets_sharepoint/README.txt
@@ -143,13 +133,3 @@ dmypy.json
 !/Archive/
 !/Archive/**/
 !/Archive/**/README.txt
-
-# FIRO system-alternative plots and diagnostics can be regenerated locally.
-/FIRO_COMPONENTS/outputs/diagnostics/
-/FIRO_COMPONENTS/outputs/wat_components/
-/FIRO_COMPONENTS/outputs/final/
-/FIRO_COMPONENTS/outputs/FIRO_SPACEConfig_Progressive_*.csv
-/FIRO_COMPONENTS/outputs/PGFIRO_*.html
-/FIRO_COMPONENTS/outputs/index.html
-/FIRO_COMPONENTS/outputs/lookout_point_firo_components.html
-/FIRO_COMPONENTS/outputs/plotly.min.js

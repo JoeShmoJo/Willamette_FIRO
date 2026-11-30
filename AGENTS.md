@@ -15,9 +15,11 @@ entry points, validation, and remaining limits.
   Log and output inspection blocks must print and copy their concise result with
   `Set-Clipboard` so it is ready to paste back.
 - Check the repository, ref, and file paths before publishing. Publish reviewed
-  source and documentation changes only. Keep generated results, run folders,
-  local configuration libraries, backups, and machine-specific environment files
-  out of commits. Use a clean staging area when the checkout contains other edits.
+  source, documentation, and intended analysis outputs. Output directories can
+  be tracked. Check file sizes before staging: GitHub warns over 50 MiB and blocks
+  regular Git files over 100 MiB. Keep incidental run state, local configuration
+  libraries, backups, and machine-specific environment files out of commits.
+  Use a clean staging area when the checkout contains other edits.
 - Keep ResSim runtime scripts compatible with Jython and the external editor and
   plotting scripts in CPython. Test the ordinary entry point and state which
   checks still require the user's Windows ResSim installation.
