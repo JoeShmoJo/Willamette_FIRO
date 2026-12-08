@@ -112,7 +112,7 @@ def local_candidates(builder, project, rule, rating, code, samples, allow_inacti
     return candidates
 
 
-def choose_curves(candidates, groups):
+def choose_curves(candidates, groups, starting_areas=None):
     """Maximize the minimum retained area, then total area at that floor."""
     counts = np.array([len(pool) for pool in candidates])
     reservoir = np.repeat(np.arange(len(counts)), counts)
@@ -132,6 +132,9 @@ def choose_curves(candidates, groups):
         shared_rows.append(csc_matrix(loads[relevant]))
         shared_limits.extend(np.full(int(relevant.sum()), limit))
     width = len(choices)
+    eligible = np.ones(width) if starting_areas is None else (
+        areas >= np.asarray(starting_areas)[reservoir] - TOLERANCE
+    ).astype(float)
     constraints = [
         LinearConstraint(csc_matrix(one_per_reservoir), 1, 1),
         LinearConstraint(vstack(shared_rows, format="csc"), -np.inf, shared_limits),
@@ -146,13 +149,13 @@ def choose_curves(candidates, groups):
         hstack([csc_matrix(retention), csc_matrix(np.ones((len(counts), 1)))], format="csc"), -np.inf, 0,
     ))
     first = milp(np.r_[np.zeros(width), -1.0], integrality=np.r_[np.ones(width), 0],
-                 bounds=Bounds(0, 1), constraints=with_floor, options={"mip_rel_gap": 0})
+                 bounds=Bounds(0, np.r_[eligible, 1]), constraints=with_floor, options={"mip_rel_gap": 0})
     if not first.success:
         raise RuntimeError(f"Could not solve the common retention floor: {first.message}")
     floor = first.x[-1]
     if floor <= TOLERANCE:
         raise ValueError("Shared limits do not leave a positive component at every reservoir")
-    allowable = (fractions >= floor - 1e-8).astype(float)
+    allowable = eligible * (fractions >= floor - 1e-8)
     final = milp(-areas, integrality=np.ones(width), bounds=Bounds(0, allowable),
                  constraints=constraints, options={"mip_rel_gap": 0})
     if not final.success:

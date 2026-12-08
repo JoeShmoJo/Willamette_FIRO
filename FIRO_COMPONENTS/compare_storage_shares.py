@@ -7,14 +7,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from compare_k_scaling import export_max_offset_curve, load_module, shared_limits
+from compare_k_scaling import export_max_offset_curve, fill_constant_offsets, load_module, shared_limits
 from export_wat_components import H_PROJECTS
-from install_progressive_wat import STORAGE_SHARE_PREFIX
+from install_progressive_wat import OPTIMIZED_SHARE_PREFIX, STORAGE_SHARE_PREFIX
 from output_layout import PROGRESSIVE_OUTPUT
 from plot_lookout_point import (
     COMPONENTS, build_figure, load_plot_inputs, read_targets, write_alternative_review,
 )
-from shape_preserving_firo import TOLERANCE, local_candidates
+from shape_preserving_firo import TOLERANCE, choose_curves, local_candidates
 
 
 def daily_offsets(target, rule, rating):
@@ -25,7 +25,8 @@ def daily_offsets(target, rule, rating):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=PROGRESSIVE_OUTPUT / "storage_shares")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--redistribute", action="store_true")
     parser.add_argument("--samples", type=int, default=24)
     args = parser.parse_args()
     if args.samples < 1:
@@ -56,14 +57,18 @@ def main():
     for index, (key, _, _, _) in enumerate(groups):
         budget_table[f"{key}_share_kaf"] = np.where(np.isfinite(shares[index]), shares[index], np.nan)
 
-    output = args.output
+    prefix = OPTIMIZED_SHARE_PREFIX if args.redistribute else STORAGE_SHARE_PREFIX
+    family = "OptimizedShares" if args.redistribute else "StorageShares"
+    directory = "optimized_shares" if args.redistribute else "storage_shares"
+    output = args.output or PROGRESSIVE_OUTPUT / directory
     output.mkdir(parents=True, exist_ok=True)
     budget_table.to_csv(output / "fixed_share_budgets.csv", index=False)
     dates = builder.DATES
     calendar = pd.MultiIndex.from_arrays([dates.month, dates.day], names=["Month", "Day"])
     targets, details, accounting, shared_accounting = {}, {}, [], []
     for code in COMPONENTS:
-        filename = f"FIRO_SPACEConfig_StorageShares_{code}.csv"
+        filename = f"FIRO_SPACEConfig_{family}_{code}.csv"
+        starting_areas = {}
         original, _ = read_targets(PROGRESSIVE_OUTPUT / f"FIRO_SPACEConfig_Progressive_{code}.csv", names)
         if code == "M":
             rooms = []
@@ -71,15 +76,31 @@ def main():
                 rating = ratings[key]
                 baseline = np.interp(rules[key], rating.elevation_ft, rating.storage_kaf)
                 maximum = builder.elevation_to_storage_kaf(project.max_con_elev_ft, rating)
-                rooms.append(np.minimum(np.maximum(maximum - baseline, 0), budgets[key]))
+                rooms.append(np.maximum(maximum - baseline, 0))
             # The shared exporter samples midnight values from its hourly grid.
-            hourly_offsets = np.repeat(np.column_stack(rooms), 24, axis=0)
+            daily_headroom = np.column_stack(rooms)
+            seed = np.minimum(daily_headroom, budgets.to_numpy())
+            starting_areas = dict(zip(names, np.trapz(seed, axis=0)))
+            headroom = np.column_stack([
+                np.interp(np.arange(len(dates) * 24), np.arange(len(dates)) * 24, room)
+                for room in rooms
+            ])
+            hourly_offsets = np.minimum(headroom, budgets.to_numpy())
+            if args.redistribute:
+                members = np.stack([member for _, _, _, member in groups])
+                capacity = np.array([limit for _, _, limit, _ in groups])
+                _, additions = fill_constant_offsets(
+                    np.maximum(headroom - budgets.to_numpy(), 0),
+                    projects.physical_cap_kaf.to_numpy() - budgets.to_numpy(), members,
+                    capacity - hourly_offsets @ members.T,
+                )
+                hourly_offsets += additions
             export_max_offset_curve(output, projects, dates, hourly_offsets, builder, rules, ratings, filename)
         else:
             selected = {}
-            for key, project in projects.iterrows():
-                if code == "H" and key not in H_PROJECTS:
-                    continue
+            choices = []
+            eligible = projects.loc[projects.index.isin(H_PROJECTS)] if code == "H" else projects
+            for key, project in eligible.iterrows():
                 local = project.copy()
                 if code == "A":
                     local.physical_cap_kaf = budgets[key]
@@ -89,6 +110,18 @@ def main():
                 chosen = max((c for c in candidates if c.offset.max() <= budgets[key] + TOLERANCE),
                              key=lambda c: c.area)
                 selected[project.project_name] = chosen.elevation
+                starting_areas[project.project_name] = chosen.area
+                if args.redistribute:
+                    pool = candidates if code != "A" else local_candidates(
+                        builder, project, rules[key], ratings[key], code, args.samples,
+                    ) + [chosen]
+                    choices.append(pool)
+            if args.redistribute:
+                masks = projects.index.isin(eligible.index)
+                eligible_groups = [(key, name, limit, members[masks])
+                                   for key, name, limit, members in groups]
+                chosen, _, _ = choose_curves(choices, eligible_groups, list(starting_areas.values()))
+                selected = {name: curve.elevation for name, curve in zip(eligible.project_name, chosen)}
             pd.DataFrame(selected, index=calendar).reindex(columns=names).sort_index().to_csv(output / filename)
         target, checksum = read_targets(output / filename, names)
         targets[code] = target
@@ -97,13 +130,15 @@ def main():
             name = project.project_name
             current = daily_offsets(target[name].reindex(calendar), rules[key], ratings[key])
             progressive = daily_offsets(original[name].reindex(calendar), rules[key], ratings[key])
-            if current.max() > budgets[key] + TOLERANCE:
-                raise ValueError(f"{code}: {name} exceeds its fixed share")
+            ceiling = project.physical_cap_kaf if args.redistribute else budgets[key]
+            if current.max() > ceiling + TOLERANCE:
+                raise ValueError(f"{code}: {name} exceeds its applicable limit")
             offsets.append(current)
             original_offsets.append(progressive)
             accounting.append({
                 "component": code, "reservoir": name, "fixed_share_cap_kaf": budgets[key],
                 "fixed_peak_kaf": current.max(), "progressive_peak_kaf": progressive.max(),
+                "starting_kaf_days": starting_areas.get(name, 0.0),
                 "fixed_kaf_days": np.trapz(current), "progressive_kaf_days": np.trapz(progressive),
             })
         offsets = np.column_stack(offsets)
@@ -119,27 +154,40 @@ def main():
             })
         inactive = [name for name in names if not original[name].isna().all() and target[name].isna().all()]
         details[code] = (
-            f'<p>Fixed conservation-storage shares. <a href="{filename}">WAT curve CSV</a> '
+            f'<p>{"Optimized from conservation-storage shares" if args.redistribute else "Fixed conservation-storage shares"}. <a href="{filename}">WAT curve CSV</a> '
             f'(SHA-256 {checksum[:12]}).</p>'
             + (f'<p>No positive curve fits the fixed share at {escape(", ".join(inactive))}.</p>' if inactive else "")
         )
 
     accounting = pd.DataFrame(accounting)
-    accounting["change_kaf_days"] = accounting.fixed_kaf_days - accounting.progressive_kaf_days
+    if args.redistribute:
+        if (accounting.fixed_kaf_days < accounting.starting_kaf_days - TOLERANCE).any():
+            raise ValueError("Redistribution reduced a starting reservoir allocation")
+        accounting = accounting.rename(columns={"fixed_peak_kaf": "optimized_peak_kaf",
+                                                "fixed_kaf_days": "optimized_kaf_days"})
+        for row in shared_accounting:
+            row["optimized_peak_kaf"] = row.pop("fixed_peak_kaf")
+            row["optimized_utilization"] = row.pop("fixed_utilization")
+    result_column = "optimized_kaf_days" if args.redistribute else "fixed_kaf_days"
+    accounting["change_kaf_days"] = accounting[result_column] - accounting.progressive_kaf_days
     accounting.to_csv(output / "reservoir_accounting.csv", index=False)
     pd.DataFrame(shared_accounting).to_csv(output / "shared_constraint_accounting.csv", index=False)
-    totals = accounting.groupby("component")[["progressive_kaf_days", "fixed_kaf_days", "change_kaf_days"]].sum()
+    totals = accounting.groupby("component")[["progressive_kaf_days", "starting_kaf_days", result_column, "change_kaf_days"]].sum()
     totals.to_csv(output / "system_accounting.csv")
     summary = (
         '<p>Each control-point and joint-project limit is divided among its upstream reservoirs '
-        'by conservation storage. The tightest share or local cap sets the daily reservoir ceiling. '
-        'Shares use the full reservoir roster, including for H. Unused shares stay unused.</p>'
+        'by conservation storage. Shares use the full reservoir roster, including for H. '
+        + ('The optimizer preserves each starting allocation in KAF-days, then lets projects use '
+           'remaining capacity under the original constraints.</p>' if args.redistribute else
+           'The tightest share or local cap sets each daily ceiling. Unused shares stay unused.</p>')
+        +
         '<p><a href="fixed_share_budgets.csv">Fixed share budgets</a> · '
         '<a href="reservoir_accounting.csv">Reservoir accounting</a> · '
         '<a href="shared_constraint_accounting.csv">Shared constraint accounting</a> · '
         '<a href="system_accounting.csv">System accounting</a></p>'
         + totals.rename(columns={"progressive_kaf_days": "PGFIRO KAF-days",
-                                 "fixed_kaf_days": "SSFIRO KAF-days",
+                                 "starting_kaf_days": "Starting KAF-days",
+                                 result_column: f"{prefix} KAF-days",
                                  "change_kaf_days": "Change KAF-days"}).to_html(float_format=lambda v: f"{v:,.1f}")
     )
     key = "LOOKOUT_POINT"
@@ -148,7 +196,7 @@ def main():
         demo, include_plotlyjs="directory", config={"responsive": True, "displaylogo": False},
     )
     write_alternative_review(output / "index.html", projects, rules, ratings, colors, targets, details,
-                             prefix=STORAGE_SHARE_PREFIX, demonstration=demo, summary=summary)
+                             prefix=prefix, demonstration=demo, summary=summary)
     print(totals.round(1).to_string())
     print(f"Review: {output / 'index.html'}")
 

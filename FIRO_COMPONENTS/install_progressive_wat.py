@@ -16,6 +16,7 @@ TEMPLATE = "FIRO_Test_FIROSpace"
 PERIOD = "POR_1935-2019"
 COMPONENTS = "ACEHIJK"
 STORAGE_SHARE_PREFIX = "SSFIRO"
+OPTIMIZED_SHARE_PREFIX = "OSFIRO"
 MANAGER = re.compile(rb"(?ms)^ManagerBegin\r?\n.*?^ManagerEnd(?=\r?$)")
 FILES = (
     f"wat/alts/{TEMPLATE}.walt",
@@ -76,8 +77,10 @@ def prepare(root, study, curves, components, prefix="PGFIRO"):
     for code in components:
         name = f"{prefix}_{code}"
         simulation = f"{name}-{PERIOD}"
-        curve = (f"FIRO_SPACEConfig_StorageShares_{code}.csv" if prefix == STORAGE_SHARE_PREFIX
-                 else f"FIRO_SPACEConfig_Progressive_{code}.csv")
+        family = {STORAGE_SHARE_PREFIX: "StorageShares", OPTIMIZED_SHARE_PREFIX: "OptimizedShares"}.get(
+            prefix, "Progressive",
+        )
+        curve = f"FIRO_SPACEConfig_{family}_{code}.csv"
         pending[root / "scripts/externalRules" / curve] = read_curve(
             curves / curve, h_names if code == "H" else set(names), names,
             allow_empty=prefix == STORAGE_SHARE_PREFIX and code == "H",
@@ -234,6 +237,8 @@ def main():
     parser.add_argument("watershed", type=Path)
     parser.add_argument("curves", type=Path)
     single_case = parser.add_mutually_exclusive_group()
+    single_case.add_argument("--optimized-shares", action="store_true",
+                             help="Install all eight OSFIRO optimized storage-share cases")
     single_case.add_argument("--storage-shares", action="store_true",
                              help="Install all eight SSFIRO storage-share cases")
     single_case.add_argument("--max-offset", dest="components", action="store_const", const="M",
@@ -248,7 +253,9 @@ def main():
                              help="Back up and replace only the installed I curve")
     parser.set_defaults(components=COMPONENTS)
     args = parser.parse_args()
-    if args.storage_shares:
+    if args.optimized_shares:
+        install(args.watershed.resolve(), args.curves.resolve(), COMPONENTS + "M", OPTIMIZED_SHARE_PREFIX)
+    elif args.storage_shares:
         install(args.watershed.resolve(), args.curves.resolve(), COMPONENTS + "M", STORAGE_SHARE_PREFIX)
     elif args.refresh_all_curves:
         refresh_curves(args.watershed.resolve(), args.curves.resolve(), COMPONENTS + "M")
