@@ -19,7 +19,7 @@ class Candidate:
     area: float
 
 
-def local_candidates(builder, project, rule, rating, code, samples):
+def local_candidates(builder, project, rule, rating, code, samples, allow_inactive=False):
     days = rule.index
     baseline = rule.to_numpy()
     rate_elevation = rating.elevation_ft.to_numpy()
@@ -107,7 +107,7 @@ def local_candidates(builder, project, rule, rating, code, samples):
             values[source == merge] = high
             record(start - advance, values, f"{advance} day advance")
 
-    if len(candidates) == 1:
+    if len(candidates) == 1 and not allow_inactive:
         raise ValueError(f"No positive shape-preserving {code} candidate for {project.project_name}")
     return candidates
 
