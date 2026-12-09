@@ -115,11 +115,16 @@ def system_curves(rules, targets, elevations, shared_ratings, model):
 
 
 PAGE_SCRIPT = """
-const {data, targets, rules, systemRules} = JSON.parse(document.getElementById('data').textContent);
+const {data, targets, rules, systemRules, methods} = JSON.parse(document.getElementById('data').textContent);
 const components = document.getElementById('components');
+const schemes = document.getElementById('schemes');
 const years = document.getElementById('years');
 const status = document.getElementById('status');
 const selected = control => Array.from(control.querySelectorAll('input:checked'), box => box.value);
+function selectedCases() {
+    return (schemes ? selected(schemes) : methods).flatMap(method =>
+        selected(components).map(code => ({method, code, key:method+'_'+code})));
+}
 const colors = ['#17638a','#ad1760','#14763f','#a85b15','#553c97','#008578','#805444','#393f56'];
 const dashes = ['solid','dash','dashdot','dot','longdash','longdashdot','12px,3px,2px,3px','3px,3px,9px,3px'];
 const codes = 'ACEHIJKM';
@@ -143,38 +148,39 @@ function draw(section) {
     const units = system ? 'KAF' : 'ft';
     const traces = [];
     const activeYears = selected(years);
-    const activeComponents = selected(components);
+    const cases = selectedCases();
     if (!system && rules[reservoir]?.some(value => value !== null)) {
         traces.push({x:calendar(2000).x,y:rules[reservoir],type:'scatter',mode:'lines',
             name:'Reference rule curve',line:{color:'#171717',dash:'dash',width:2.5}});
     }
     const shownRules = new Set();
-    activeComponents.forEach(code => {
+    cases.forEach(({method,code,key}) => {
         const style = dashes[codes.indexOf(code)];
-        const systemRule = systemRules[code];
+        const width = methods.length === 1 ? 1.7 : method === 'PGFIRO' ? 3 : 1.3;
+        const systemRule = systemRules[key];
         const signature = JSON.stringify(systemRule);
         if (system && systemRule?.some(value => value !== null) && !shownRules.has(signature)) {
             shownRules.add(signature);
             traces.push({x:calendar(2000).x,y:systemRule,type:'scatter',mode:'lines',
-                name:'System rule curve · '+code,line:{color:'#171717',dash:'dash',width:2.5},
+                name:'System rule curve · '+key,line:{color:'#171717',dash:'dash',width:2.5},
                 hovertemplate:'%{x|%b %d}: %{y:,.2f} KAF<extra>%{fullData.name}</extra>'});
         }
-        const target = targets[code]?.[reservoir];
+        const target = targets[key]?.[reservoir];
         if (target?.some(value => value !== null)) {
             traces.push({x:calendar(2000).x,y:target,type:'scatter',mode:'lines',
-                name:code+' FIRO target',line:{color:'#505763',dash:style,width:2.5},
+                name:key+' FIRO target',line:{color:method==='PGFIRO'?'#444b55':'#7c8490',dash:style,width:width+0.5},
                 hovertemplate:'%{x|%b %d}: %{y:,.2f} '+units+'<extra>%{fullData.name}</extra>'});
         }
         activeYears.forEach((year,index) => {
             const {x,dates} = calendar(Number(year));
             ['Flow-OUT',system ? 'Stor' : 'Elev'].forEach(parameter => {
-                const y = data[code][year]?.[reservoir+'__'+parameter];
+                const y = data[key]?.[year]?.[reservoir+'__'+parameter];
                 if (!y?.some(value => value !== null)) return;
                 const flow = parameter === 'Flow-OUT';
                 traces.push({x,y,customdata:dates,type:'scatter',mode:'lines',
                     xaxis:flow ? 'x2' : 'x',yaxis:flow ? 'y2' : 'y',
-                    name:code+' · '+year,legendgroup:code+'-'+year,showlegend:!flow,
-                    line:{color:colors[index%colors.length],dash:style,width:1.7},
+                    name:key+' · '+year,legendgroup:key+'-'+year,showlegend:!flow,
+                    line:{color:colors[index%colors.length],dash:style,width},
                     hovertemplate:'%{customdata}: %{y:,.2f} '+(flow?'cfs':units)+'<extra>%{fullData.name}</extra>'});
             });
         });
@@ -191,15 +197,16 @@ function draw(section) {
 const sections = Array.from(document.querySelectorAll('.reservoir'));
 function redraw() {
     const activeYears = selected(years);
-    const activeComponents = selected(components);
+    const cases = selectedCases();
     document.getElementById('year-summary').textContent = 'Years: ' + (activeYears.join(', ') || 'none');
-    const missing = activeComponents.flatMap(code => activeYears.filter(year => !data[code][year])
-        .map(year => code+' / '+year));
-    status.textContent = !activeComponents.length || !activeYears.length
-        ? 'Select at least one component and year.'
+    const missing = cases.flatMap(({key}) => activeYears.filter(year => !data[key]?.[year])
+        .map(year => key+' / '+year));
+    status.textContent = !cases.length || !activeYears.length
+        ? 'Select at least one allocation scheme, component, and year.'
         : missing.length ? 'Unavailable: ' + missing.join(', ') : '';
     sections.forEach(draw);
 }
+schemes?.addEventListener('change',redraw);
 components.addEventListener('change',redraw);
 years.addEventListener('change',redraw);
 sections.forEach(section => section.addEventListener('toggle',() => draw(section)));
@@ -207,14 +214,15 @@ redraw();
 """
 
 
-def write_page(path, method, data, locations, provenance, missing, targets, rules, system_rules):
+def write_page(path, title, methods, data, locations, provenance, missing, targets, rules, system_rules):
     def checks(values, selected):
         return "".join(f'<label><input type="checkbox" value="{value}"'
-                       f'{" checked" if value == selected else ""}> {value}</label>' for value in values)
+                       f'{" checked" if value in selected else ""}> {value}</label>' for value in values)
 
     years = sorted({year for runs in data.values() for year in runs})
     shared_years = set.intersection(*(set(runs) for runs in data.values()))
     start_year = 2018 if 2018 in shared_years else max(shared_years, default=years[-1])
+    codes = list(dict.fromkeys(key.split("_")[1] for key in data))
     sections = "".join(
         f'<details class="reservoir" data-reservoir="{escape(location)}"'
         f'{" open" if location in (SYSTEM, locations[0]) else ""}>'
@@ -223,31 +231,40 @@ def write_page(path, method, data, locations, provenance, missing, targets, rule
     )
     details = "".join(f"<li>{escape(case)}: {escape(note)}</li>" for case, note in provenance.items())
     warning = f'<p>Unavailable cases: {escape(", ".join(missing))}.</p>' if missing else ""
-    payload = json.dumps(dict(data=data, targets=targets, rules=rules, systemRules=system_rules),
+    payload = json.dumps(dict(data=data, targets=targets, rules=rules, systemRules=system_rules, methods=methods),
                          separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
     links = " · ".join(f'<a href="{name}_hydrographs.html">{name}</a>' for name in METHODS)
+    links += ' · <a href="Comparison_hydrographs.html">Compare allocation schemes</a>'
+    scheme_controls = ''
+    scheme_note = ''
+    if len(methods) > 1:
+        scheme_controls = (
+            '<fieldset><legend>Allocation schemes</legend><div id="schemes">'
+            + checks(methods, methods) + '</div></fieldset>'
+        )
+        scheme_note = 'PGFIRO lines are thicker. OSFIRO lines are thinner. '
     path.write_text(
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f'<title>{method} elevation and outflow</title>'
+        f'<title>{title} elevation and outflow</title>'
         '<script src="plotly.min.js"></script><style>'
         'body{max-width:1320px;margin:20px auto;padding:0 18px;font:15px system-ui;color:#233849}'
         '.selection-ribbon{position:sticky;top:0;z-index:100;background:#fff;'
         'padding:.4rem 0;border-bottom:1px solid #dbe3ea;max-height:45vh;overflow:auto}'
-        '#components,#years{display:flex;gap:5px 14px;flex-wrap:wrap}'
+        '#schemes,#components,#years{display:flex;gap:5px 14px;flex-wrap:wrap}'
         '#years{max-height:24vh;overflow:auto;padding:.25rem 0}'
         '#status:empty{display:none}'
         'fieldset{border:0;padding:0;margin:.6rem 0}legend,summary{font-weight:600}'
         'label{white-space:nowrap}details{margin:.5rem 0}summary{cursor:pointer}'
         '.reservoir{border-top:1px solid #dbe3ea;padding-top:.7rem}</style>'
-        f'<nav>{links}</nav><h1>{method} · Elevation and outflow</h1>'
+        f'<nav>{links}</nav><h1>{title} · Elevation and outflow</h1>'
         '<div class="selection-ribbon" role="region" aria-label="Hydrograph selections">'
-        '<fieldset><legend>FIRO components</legend><div id="components">'
-        + checks(data, next(iter(data))) + '</div></fieldset>'
+        + scheme_controls + '<fieldset><legend>FIRO components</legend><div id="components">'
+        + checks(codes, [codes[0]]) + '</div></fieldset>'
         '<details open><summary id="year-summary">Years</summary><div id="years">'
-        + checks(years, start_year) + '</div></details>'
+        + checks(years, [start_year]) + '</div></details>'
         '<p id="status" aria-live="polite"></p></div>'
-        '<p>Calendar years set the color. Components set the line style. '
+        '<p>Calendar years set the color. Components set the line style. ' + scheme_note +
         'Gray lines are configured FIRO targets. The black dashed line is the reference rule curve where available. '
         'Dates outside a run and days with blank FIRO targets appear as gaps.</p>'
         + warning + sections
@@ -282,6 +299,8 @@ def main():
     rules = calendar_curves(rule_table, reservoirs, calendar) if rule_table is not None else {}
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "plotly.min.js").write_text(get_plotlyjs(), encoding="utf-8")
+    all_data, all_provenance, all_missing, all_targets, all_system_rules = {}, {}, [], {}, {}
+    all_locations = list(reservoirs)
     for method in METHODS:
         data, provenance, missing, targets, system_rules = {}, {}, [], {}, {}
         locations = list(reservoirs)
@@ -291,17 +310,17 @@ def main():
             if csv_path.is_file():
                 years, rating, names, model = load_run(csv_path, case, reservoirs, elevations, fallback)
                 if years:
-                    data[code] = years
+                    data[case] = years
                     locations.extend(name for name in names if name not in locations)
                     curve, curve_note = target_curve(args.watershed, case, model, reservoirs, calendar)
                     system_rule, system_firo = system_curves(rules, curve, elevations, shared_ratings, model)
-                    targets[code] = dict(curve or {})
+                    targets[case] = dict(curve or {})
                     if system_rule is not None:
-                        system_rules[code] = system_rule
+                        system_rules[case] = system_rule
                     else:
                         curve_note += " System curves unavailable: incomplete ordinary rule-curve inputs."
                     if system_firo is not None:
-                        targets[code][SYSTEM] = system_firo
+                        targets[case][SYSTEM] = system_firo
                     provenance[case] = f"{csv_path.relative_to(args.watershed)}. {rating} {curve_note}"
                     continue
             missing.append(case)
@@ -310,8 +329,18 @@ def main():
         path = args.output / f"{method}_hydrographs.html"
         if rule_path:
             provenance["Reference rule curve"] = str(rule_path)
-        write_page(path, method, data, locations, provenance, missing, targets, rules, system_rules)
+        write_page(path, method, [method], data, locations, provenance, missing, targets, rules, system_rules)
         print(path)
+        all_data.update(data)
+        all_provenance.update(provenance)
+        all_missing.extend(missing)
+        all_targets.update(targets)
+        all_system_rules.update(system_rules)
+        all_locations.extend(name for name in locations if name not in all_locations)
+    path = args.output / "Comparison_hydrographs.html"
+    write_page(path, "PGFIRO and OSFIRO", METHODS, all_data, all_locations, all_provenance,
+               all_missing, all_targets, rules, all_system_rules)
+    print(path)
 
 
 if __name__ == "__main__":
