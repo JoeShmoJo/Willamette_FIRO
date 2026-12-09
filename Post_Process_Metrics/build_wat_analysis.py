@@ -41,7 +41,12 @@ def write_index(folder):
         '<title>WAT analysis</title>'
         '<style>body{max-width:720px;margin:32px auto;padding:0 20px;font:16px system-ui;color:#233849}'
         'section{border-top:1px solid #dbe3ea}li{margin:.35em 0}a{color:#17638a}</style>'
-        '<h1>WAT analysis</h1>' + "".join(content) + '</html>',
+        '<h1>WAT analysis</h1>'
+        '<p><strong>PGFIRO (Progressive)</strong> starts from each reservoir’s local FIRO capability '
+        'and optimizes under shared downstream limits.</p>'
+        '<p><strong>OSFIRO (Optimized Shares)</strong> starts with downstream capacity shares based on '
+        'upstream conservation storage, then optimizes under the same limits.</p>'
+        + "".join(content) + '</html>',
         encoding="utf-8",
     )
 
