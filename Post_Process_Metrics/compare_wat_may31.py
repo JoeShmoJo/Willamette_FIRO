@@ -64,21 +64,27 @@ def load_case(csv_path, case, elevations, reference_ratings, month_day):
     values.index = dates.year[selected]
     values = values.where(np.isfinite(values) & values.ge(0))
 
+    thresholds, source, model = min_con_thresholds(csv_path, case, elevations, reference_ratings)
+    above = (values - thresholds).clip(lower=0) / 1000
+    above[SYSTEM] = above.sum(axis=1, min_count=len(reservoirs))
+    return above, source, model
+
+
+def min_con_thresholds(csv_path, case, elevations, reference_ratings):
+    reservoirs = list(elevations.index)
     report, model = matching_report(csv_path, case)
     levels = pd.DataFrame([elevations.to_numpy()], columns=elevations.index.str.casefold())
     ratings = conservation_storage_ratings(model, levels)
     captured = {name.casefold(): rating[2] for name, rating in ratings.items()}
     fallback = [name for name in reservoirs if name.casefold() not in captured]
     thresholds = pd.Series({name: captured.get(name.casefold(), reference_ratings[name]) for name in reservoirs})
-    above = (values - thresholds).clip(lower=0) / 1000
-    above[SYSTEM] = above.sum(axis=1, min_count=len(reservoirs))
     source = f"Run rating: {report.relative_to(csv_path.parent)}." if report else "No matching per-compute rating report."
     if fallback:
         source += " Shared rating used for " + ", ".join(fallback) + "."
     legacy = csv_path.parent / "modelReport_ALL_D.json"
     if legacy.is_file():
         source += " Legacy modelReport_ALL_D.json is present."
-    return above, source, model
+    return thresholds, source, model
 
 
 def write_page(output, method, cases, sources, locations, years, ranges, elevation_source, label, end_label):
@@ -231,14 +237,7 @@ def write_settings(output, models, baseline):
     )
 
 
-def build(watershed, output, month_day=(5, 31), baseline=None):
-    month, day = month_day
-    selected_day = date(2000, month, day)
-    label = selected_day.strftime("%B %d").replace(" 0", " ")
-    end_label = date.fromordinal(selected_day.toordinal() + 1).strftime("%B %d").replace(" 0", " ")
-    projects = pd.read_csv(REPO / "FIRO_COMPONENTS/data/01_projects_physical.csv")
-    reservoirs = list(projects.project_name)
-    elevation_source, elevations = read_min_con(watershed, reservoirs)
+def shared_min_con_ratings(elevations):
     path = REPO / "shared/common_data/ElevStor.csv"
     reference = pd.read_csv(path)
     fallback = {}
@@ -247,6 +246,19 @@ def build(watershed, output, month_day=(5, 31), baseline=None):
         if rows.empty or not rows.Elev.iloc[0] <= elevation <= rows.Elev.iloc[-1]:
             raise ValueError(f"{path}: MinCon is outside the storage rating for {name}")
         fallback[name] = np.interp(elevation, rows.Elev, rows.Stor)
+
+    return fallback
+
+
+def build(watershed, output, month_day=(5, 31), baseline=None):
+    month, day = month_day
+    selected_day = date(2000, month, day)
+    label = selected_day.strftime("%B %d").replace(" 0", " ")
+    end_label = date.fromordinal(selected_day.toordinal() + 1).strftime("%B %d").replace(" 0", " ")
+    projects = pd.read_csv(REPO / "FIRO_COMPONENTS/data/01_projects_physical.csv")
+    reservoirs = list(projects.project_name)
+    elevation_source, elevations = read_min_con(watershed, reservoirs)
+    fallback = shared_min_con_ratings(elevations)
 
     all_cases, all_sources, models = {}, {}, {}
     for method in METHODS:
