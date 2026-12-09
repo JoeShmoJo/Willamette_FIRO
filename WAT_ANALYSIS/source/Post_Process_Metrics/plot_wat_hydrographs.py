@@ -1,0 +1,357 @@
+"""Plot selectable water-year elevation and outflow from WAT CSV exports."""
+
+import argparse
+from html import escape
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from plotly.offline import get_plotlyjs
+
+from run_csv_por_plots import captured_firo_target, conservation_rule_curve, conservation_storage_ratings
+
+from compare_wat_may31 import (
+    COMPONENTS, METHODS, PERIOD, REPO, SYSTEM, min_con_thresholds,
+    read_min_con, shared_min_con_ratings,
+)
+
+PASS_THROUGH = ("Dexter", "Big Cliff")
+INTERNAL_RELEASES = {"Hills Creek", "Green Peter"}
+
+
+def load_run(csv_path, case, reservoirs, elevations, fallback):
+    header = set(pd.read_csv(csv_path, nrows=0).columns)
+    names = [*reservoirs, *(name for name in PASS_THROUGH
+                            if {f"{name}__Elev", f"{name}__Flow-OUT"} <= header)]
+    storage = {f"{name}__Stor": name for name in reservoirs}
+    outflow = {f"{name}__Flow-OUT": name for name in names}
+    pool = {f"{name}__Elev": name for name in names}
+    daily = pd.read_csv(csv_path, usecols=["Timestamp", *storage, *outflow, *pool])
+    stamps = pd.DatetimeIndex(pd.to_datetime(daily.pop("Timestamp"), errors="raise"))
+    if stamps.hasnans or stamps.has_duplicates or not stamps.equals(stamps.normalize()):
+        raise ValueError(f"{csv_path}: expected unique daily midnight interval-end timestamps")
+    daily.index = stamps - pd.Timedelta(days=1)
+    daily = daily.sort_index().apply(pd.to_numeric, errors="coerce")
+    daily = daily.where(np.isfinite(daily) & daily.ge(0))
+    thresholds, provenance, model = min_con_thresholds(csv_path, case, elevations, fallback)
+    above = (daily[list(storage)].rename(columns=storage) - thresholds).clip(lower=0)
+    releases = [column for column, name in outflow.items()
+                if name in reservoirs and name not in INTERNAL_RELEASES]
+    daily["System__Stor"] = above.sum(axis=1, min_count=len(reservoirs)) / 1000
+    daily["System__Flow-OUT"] = daily[releases].sum(axis=1, min_count=len(releases))
+    daily = daily.drop(columns=list(storage))
+    result = {}
+    for year in sorted(set(daily.index.year) & set(range(1935, 2020))):
+        dates = pd.date_range(f"{year}-01-01", f"{year}-12-31")
+        year_data = daily.reindex(dates).round(2)
+        values = json.loads(year_data.T.to_json(orient="values", double_precision=2))
+        result[year] = dict(zip(year_data.columns, values))
+    return result, provenance, names, model
+
+
+def target_curve(watershed, case, model, reservoirs, calendar):
+    compute = model.get("compute", {})
+    config = compute.get("effective_alternative_configuration") or {}
+    if config.get("firoActive") is False:
+        return {}, "FIRO inactive in the compute report."
+    relative = config.get("firoSpaceConfigCSV")
+    method, code = case.split("_")
+    family = "Progressive" if method == "PGFIRO" else "OptimizedShares"
+    relative = relative or f"scripts/externalRules/FIRO_SPACEConfig_{family}_{code}.csv"
+    resolved = (compute.get("baseline_configuration") or {}).get("resolved") or {}
+    embedded_path = (resolved.get("table_paths") or {}).get("firoSpaceConfigCSV")
+    table = None
+    if embedded_path and embedded_path.replace("\\", "/") == relative.replace("\\", "/"):
+        _, table = captured_firo_target(compute)
+    if table is not None:
+        source = f"FIRO target captured in the compute report ({relative})."
+    else:
+        path = watershed / relative
+        if not path.is_file():
+            return None, f"FIRO target unavailable: {relative}."
+        table = pd.read_csv(path, encoding="utf-8-sig", comment="#").set_index(["Month", "Day"])
+        source = f"FIRO target from the current watershed file ({relative})."
+    return calendar_curves(table, reservoirs, calendar), source
+
+
+def calendar_curves(table, reservoirs, calendar):
+    names = {str(column).strip().casefold(): column for column in table}
+    curves = {}
+    for name in reservoirs:
+        column = names.get(name.casefold())
+        if column is None:
+            continue
+        series = pd.to_numeric(table[column], errors="raise").reindex(calendar)
+        if pd.isna(series.loc[(2, 29)]):
+            series.loc[(2, 29)] = (series.loc[(2, 28)] + series.loc[(3, 1)]) / 2
+        curves[name] = json.loads(series.where(np.isfinite(series)).to_json(orient="values"))
+    return curves
+
+
+def system_curves(rules, targets, elevations, shared_ratings, model):
+    """Sum curve storage using the same MinCon basis as the simulated system series."""
+    names = list(elevations.index)
+    if any(name not in rules for name in names):
+        return None, None
+    levels = pd.DataFrame([elevations.to_numpy()], columns=elevations.index.str.casefold())
+    captured = {name.casefold(): rating for name, rating in conservation_storage_ratings(model, levels).items()}
+    ordinary, firo = [], []
+    for name in names:
+        elevation, storage, minimum = captured.get(name.casefold(), shared_ratings[name])
+        rule = np.asarray(rules[name], dtype=float)
+        ordinary.append(np.maximum(np.interp(rule, elevation, storage) - minimum, 0))
+        if targets is not None:
+            target = np.asarray(targets.get(name, rule), dtype=float)
+            target = np.fmax(rule, target)
+            target[~np.isfinite(rule)] = np.nan
+            firo.append(np.maximum(np.interp(target, elevation, storage) - minimum, 0))
+
+    def summed(curves):
+        values = pd.Series(np.sum(curves, axis=0) / 1000)
+        return json.loads(values.to_json(orient="values", double_precision=3))
+
+    return summed(ordinary), summed(firo) if firo else None
+
+
+PAGE_SCRIPT = """
+const {targets, rules, systemRules, methods} = JSON.parse(document.getElementById('data').textContent);
+const data = window.watSeries;
+const components = document.getElementById('components');
+const schemes = document.getElementById('schemes');
+const years = document.getElementById('years');
+const status = document.getElementById('status');
+const selected = control => Array.from(control.querySelectorAll('input:checked'), box => box.value);
+function selectedCases() {
+    return (schemes ? selected(schemes) : methods).flatMap(method =>
+        selected(components).map(code => ({method, code, key:method+'_'+code})));
+}
+const colors = ['#17638a','#ad1760','#14763f','#a85b15','#553c97','#008578','#805444','#393f56'];
+const dashes = ['solid','dash','dashdot','dot','longdash','longdashdot','12px,3px,2px,3px','3px,3px,9px,3px'];
+const codes = 'ACEHIJKM';
+const calendars = new Map();
+function calendar(year) {
+    if (!calendars.has(year)) {
+        const x = [], dates = [];
+        for (let t = Date.UTC(year,0,1); t < Date.UTC(year+1,0,1); t += 86400000) {
+            const actual = new Date(t).toISOString().slice(0,10);
+            dates.push(actual);
+            x.push('2000' + actual.slice(4));
+        }
+        calendars.set(year, {x, dates});
+    }
+    return calendars.get(year);
+}
+function draw(section) {
+    if (!section.open) return;
+    const reservoir = section.dataset.reservoir;
+    const system = reservoir === 'System';
+    const units = system ? 'KAF' : 'ft';
+    const traces = [];
+    const activeYears = selected(years);
+    const cases = selectedCases();
+    if (!system && rules[reservoir]?.some(value => value !== null)) {
+        traces.push({x:calendar(2000).x,y:rules[reservoir],type:'scatter',mode:'lines',
+            name:'Reference rule curve',line:{color:'#171717',dash:'dash',width:2.5}});
+    }
+    const shownRules = new Set();
+    cases.forEach(({method,code,key}) => {
+        const style = dashes[codes.indexOf(code)];
+        const width = methods.length === 1 ? 1.7 : method === 'PGFIRO' ? 3 : 1.3;
+        const systemRule = systemRules[key];
+        const signature = JSON.stringify(systemRule);
+        if (system && systemRule?.some(value => value !== null) && !shownRules.has(signature)) {
+            shownRules.add(signature);
+            traces.push({x:calendar(2000).x,y:systemRule,type:'scatter',mode:'lines',
+                name:'System rule curve · '+key,line:{color:'#171717',dash:'dash',width:2.5},
+                hovertemplate:'%{x|%b %d}: %{y:,.2f} KAF<extra>%{fullData.name}</extra>'});
+        }
+        const target = targets[key]?.[reservoir];
+        if (target?.some(value => value !== null)) {
+            traces.push({x:calendar(2000).x,y:target,type:'scatter',mode:'lines',
+                name:key+' FIRO target',line:{color:method==='PGFIRO'?'#444b55':'#7c8490',dash:style,width:width+0.5},
+                hovertemplate:'%{x|%b %d}: %{y:,.2f} '+units+'<extra>%{fullData.name}</extra>'});
+        }
+        activeYears.forEach((year,index) => {
+            const {x,dates} = calendar(Number(year));
+            ['Flow-OUT',system ? 'Stor' : 'Elev'].forEach(parameter => {
+                const y = data[key]?.[year]?.[reservoir+'__'+parameter];
+                if (!y?.some(value => value !== null)) return;
+                const flow = parameter === 'Flow-OUT';
+                traces.push({x,y,customdata:dates,type:'scatter',mode:'lines',
+                    xaxis:flow ? 'x2' : 'x',yaxis:flow ? 'y2' : 'y',
+                    name:key+' · '+year,legendgroup:key+'-'+year,showlegend:!flow,
+                    line:{color:colors[index%colors.length],dash:style,width},
+                    hovertemplate:'%{customdata}: %{y:,.2f} '+(flow?'cfs':units)+'<extra>%{fullData.name}</extra>'});
+            });
+        });
+    });
+    const axis = {type:'date',range:['2000-01-01','2000-12-31'],dtick:'M1',tickformat:'%b'};
+    Plotly.react(section.querySelector('.chart'), traces, {
+        height:570, margin:{l:65,r:16,t:16,b:80}, template:'plotly_white',
+        xaxis:{...axis,showticklabels:false,anchor:'y'}, xaxis2:{...axis,matches:'x',anchor:'y2'},
+        yaxis:{domain:[.53,1],title:{text:system?'Storage above MinCon (KAF)':'Pool elevation (ft)'}},
+        yaxis2:{domain:[0,.44],title:{text:'Outflow (cfs)'}},
+        legend:{orientation:'h',y:-.08},hovermode:'closest',
+    }, {responsive:true,displaylogo:false});
+}
+const sections = Array.from(document.querySelectorAll('.reservoir'));
+function redraw() {
+    const activeYears = selected(years);
+    const cases = selectedCases();
+    document.getElementById('year-summary').textContent = 'Years: ' + (activeYears.join(', ') || 'none');
+    const missing = cases.flatMap(({key}) => activeYears.filter(year => !data[key]?.[year])
+        .map(year => key+' / '+year));
+    status.textContent = !cases.length || !activeYears.length
+        ? 'Select at least one allocation scheme, component, and year.'
+        : missing.length ? 'Unavailable: ' + missing.join(', ') : '';
+    sections.forEach(draw);
+}
+schemes?.addEventListener('change',redraw);
+components.addEventListener('change',redraw);
+years.addEventListener('change',redraw);
+sections.forEach(section => section.addEventListener('toggle',() => draw(section)));
+redraw();
+"""
+
+
+def write_page(path, title, methods, data, locations, provenance, missing, targets, rules, system_rules):
+    def checks(values, selected):
+        return "".join(f'<label><input type="checkbox" value="{value}"'
+                       f'{" checked" if value in selected else ""}> {value}</label>' for value in values)
+
+    years = sorted({year for runs in data.values() for year in runs})
+    shared_years = set.intersection(*(set(runs) for runs in data.values()))
+    start_year = 2018 if 2018 in shared_years else max(shared_years, default=years[-1])
+    codes = list(dict.fromkeys(key.split("_")[1] for key in data))
+    sections = "".join(
+        f'<details class="reservoir" data-reservoir="{escape(location)}"'
+        f'{" open" if location in (SYSTEM, locations[0]) else ""}>'
+        f'<summary>{escape(location)}</summary><div class="chart"></div></details>'
+        for location in [*locations, SYSTEM]
+    )
+    details = "".join(f"<li>{escape(case)}: {escape(note)}</li>" for case, note in provenance.items())
+    warning = f'<p>Unavailable cases: {escape(", ".join(missing))}.</p>' if missing else ""
+    payload = json.dumps(dict(targets=targets, rules=rules, systemRules=system_rules, methods=methods),
+                         separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
+    data_scripts = '<script>window.watSeries = {};</script>' + "".join(
+        f'<script src="data/{case}.js"></script>' for case in data
+    )
+    links = " · ".join(f'<a href="{name}_hydrographs.html">{name}</a>' for name in METHODS)
+    links += ' · <a href="Comparison_hydrographs.html">Compare allocation schemes</a>'
+    scheme_controls = ''
+    scheme_note = ''
+    if len(methods) > 1:
+        scheme_controls = (
+            '<fieldset><legend>Allocation schemes</legend><div id="schemes">'
+            + checks(methods, methods) + '</div></fieldset>'
+        )
+        scheme_note = 'PGFIRO lines are thicker. OSFIRO lines are thinner. '
+    path.write_text(
+        '<!doctype html><html lang="en"><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f'<title>{title} elevation and outflow</title>'
+        '<script src="plotly.min.js"></script><style>'
+        'body{max-width:1320px;margin:20px auto;padding:0 18px;font:15px system-ui;color:#233849}'
+        '.selection-ribbon{position:sticky;top:0;z-index:100;background:#fff;'
+        'padding:.4rem 0;border-bottom:1px solid #dbe3ea;max-height:45vh;overflow:auto}'
+        '#schemes,#components,#years{display:flex;gap:5px 14px;flex-wrap:wrap}'
+        '#years{max-height:24vh;overflow:auto;padding:.25rem 0}'
+        '#status:empty{display:none}'
+        'fieldset{border:0;padding:0;margin:.6rem 0}legend,summary{font-weight:600}'
+        'label{white-space:nowrap}details{margin:.5rem 0}summary{cursor:pointer}'
+        '.reservoir{border-top:1px solid #dbe3ea;padding-top:.7rem}</style>'
+        f'<nav>{links}</nav><h1>{title} · Elevation and outflow</h1>'
+        '<div class="selection-ribbon" role="region" aria-label="Hydrograph selections">'
+        + scheme_controls + '<fieldset><legend>FIRO components</legend><div id="components">'
+        + checks(codes, [codes[0]]) + '</div></fieldset>'
+        '<details open><summary id="year-summary">Years</summary><div id="years">'
+        + checks(years, [start_year]) + '</div></details>'
+        '<p id="status" aria-live="polite"></p></div>'
+        '<p>Calendar years set the color. Components set the line style. ' + scheme_note +
+        'Gray lines are configured FIRO targets. The black dashed line is the reference rule curve where available. '
+        'Dates outside a run and days with blank FIRO targets appear as gaps.</p>'
+        + warning + sections
+        + '<details><summary>System definition and run sources</summary>'
+        '<p>System storage sums storage above MinCon across the 11 FIRO reservoirs. '
+        'The system rule and FIRO curves sum reservoir storage targets on the same basis. '
+        'A blank FIRO target contributes the ordinary rule curve. '
+        'System outflow excludes Hills Creek and Green Peter to avoid counting their releases twice.</p>'
+        f'<ul>{details}</ul></details>'
+        + data_scripts + f'<script id="data" type="application/json">{payload}</script>'
+        + f'<script>{PAGE_SCRIPT}</script></html>',
+        encoding="utf-8",
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("watershed", type=Path)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    projects = pd.read_csv(REPO / "FIRO_COMPONENTS/data/01_projects_physical.csv")
+    reservoirs = list(projects.project_name)
+    _, elevations = read_min_con(args.watershed, reservoirs)
+    fallback = shared_min_con_ratings(elevations)
+    shared = pd.read_csv(REPO / "shared/common_data/ElevStor.csv")
+    shared_ratings = {}
+    for name, group in shared[shared.Reservoir.isin(reservoirs)].groupby("Reservoir"):
+        ordered = group.sort_values("Elev")
+        shared_ratings[name] = (ordered.Elev.to_numpy(), ordered.Stor.to_numpy(), fallback[name])
+    days = pd.date_range("2000-01-01", "2000-12-31")
+    calendar = pd.MultiIndex.from_arrays([days.month, days.day])
+    rule_path, rule_table = conservation_rule_curve(args.watershed / "scripts/externalSVs")
+    rules = calendar_curves(rule_table, reservoirs, calendar) if rule_table is not None else {}
+    data_dir = args.output / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    (args.output / "plotly.min.js").write_text(get_plotlyjs(), encoding="utf-8")
+    all_data, all_provenance, all_missing, all_targets, all_system_rules = {}, {}, [], {}, {}
+    all_locations = list(reservoirs)
+    for method in METHODS:
+        data, provenance, missing, targets, system_rules = {}, {}, [], {}, {}
+        locations = list(reservoirs)
+        for code in COMPONENTS:
+            case = f"{method}_{code}"
+            csv_path = args.watershed / "runs" / case / PERIOD / f"{case}-{PERIOD}.csv.gz"
+            if csv_path.is_file():
+                years, rating, names, model = load_run(csv_path, case, reservoirs, elevations, fallback)
+                if years:
+                    data[case] = years
+                    encoded = json.dumps(years, separators=(",", ":"), allow_nan=False)
+                    (data_dir / f"{case}.js").write_text(
+                        f"window.watSeries[{json.dumps(case)}] = {encoded};\n", encoding="utf-8",
+                    )
+                    locations.extend(name for name in names if name not in locations)
+                    curve, curve_note = target_curve(args.watershed, case, model, reservoirs, calendar)
+                    system_rule, system_firo = system_curves(rules, curve, elevations, shared_ratings, model)
+                    targets[case] = dict(curve or {})
+                    if system_rule is not None:
+                        system_rules[case] = system_rule
+                    else:
+                        curve_note += " System curves unavailable: incomplete ordinary rule-curve inputs."
+                    if system_firo is not None:
+                        targets[case][SYSTEM] = system_firo
+                    provenance[case] = f"{csv_path.relative_to(args.watershed)}. {rating} {curve_note}"
+                    continue
+            missing.append(case)
+        if not data:
+            raise ValueError(f"No {method} exports with calendar-year data")
+        path = args.output / f"{method}_hydrographs.html"
+        if rule_path:
+            provenance["Reference rule curve"] = str(rule_path)
+        write_page(path, method, [method], data, locations, provenance, missing, targets, rules, system_rules)
+        print(path)
+        all_data.update(data)
+        all_provenance.update(provenance)
+        all_missing.extend(missing)
+        all_targets.update(targets)
+        all_system_rules.update(system_rules)
+        all_locations.extend(name for name in locations if name not in all_locations)
+    path = args.output / "Comparison_hydrographs.html"
+    write_page(path, "PGFIRO and OSFIRO", METHODS, all_data, all_locations, all_provenance,
+               all_missing, all_targets, rules, all_system_rules)
+    print(path)
+
+
+if __name__ == "__main__":
+    main()

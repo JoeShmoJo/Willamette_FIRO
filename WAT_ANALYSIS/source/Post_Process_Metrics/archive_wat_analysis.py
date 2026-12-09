@@ -1,0 +1,75 @@
+"""Archive WAT CSV inputs and build the portable report from that archive."""
+
+import argparse
+import json
+from pathlib import Path, PureWindowsPath
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+from compare_wat_may31 import COMPONENTS, METHODS, PERIOD, matching_report
+from run_csv_por_plots import conservation_rule_curve
+
+
+def copy_input(source, destination):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, destination)
+
+
+def archive_inputs(watershed, archive):
+    source = Path("scripts/externalSVs/BasicProjectData.csv")
+    copy_input(watershed / source, archive / source)
+    rule_path, _ = conservation_rule_curve(watershed / "scripts/externalSVs")
+    if rule_path:
+        copy_input(rule_path, archive / rule_path.relative_to(watershed))
+    for method in METHODS:
+        for code in COMPONENTS:
+            case = f"{method}_{code}"
+            folder = Path("runs") / case / PERIOD
+            relative = folder / f"{case}-{PERIOD}.csv.gz"
+            export = watershed / relative
+            if not export.is_file():
+                raise FileNotFoundError(f"Expected one of the 16 completed WAT exports: {export}")
+            copy_input(export, archive / relative)
+            report, model = matching_report(export, case)
+            compute = model.get("compute", {})
+            if report:
+                destination = archive / folder / "modelReports" / report.name
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                captured = {"compute": compute, "operations": model.get("operations", [])}
+                destination.write_text(json.dumps(captured, indent=2), encoding="utf-8")
+                shutil.copystat(report, destination)
+
+            config = compute.get("effective_alternative_configuration") or {}
+            family = "Progressive" if method == "PGFIRO" else "OptimizedShares"
+            path = PureWindowsPath(config.get("firoSpaceConfigCSV")
+                                   or f"scripts/externalRules/FIRO_SPACEConfig_{family}_{code}.csv")
+            if path.is_absolute() or path.drive or ".." in path.parts:
+                raise ValueError(f"{case}: cannot archive FIRO curve outside the watershed: {path}")
+            relative_curve = Path(*path.parts)
+            if (watershed / relative_curve).is_file():
+                copy_input(watershed / relative_curve, archive / relative_curve)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("watershed", type=Path)
+    args = parser.parse_args()
+    report_folder = Path(__file__).resolve().parents[2]
+    archive = report_folder / "inputs"
+    if archive.exists():
+        raise FileExistsError(f"Archive already exists: {archive}. Use the report builder to regenerate from it.")
+    with TemporaryDirectory(prefix="wat-archive-", dir=report_folder) as directory:
+        staged = Path(directory)
+        archive_inputs(args.watershed.resolve(), staged / "inputs")
+        # Build from the staged archive to ensure it contains the inputs the plots use.
+        subprocess.run([sys.executable, str(Path(__file__).with_name("build_wat_analysis.py")),
+                        str(staged / "inputs"), "--output", str(staged / "reports")], check=True)
+        (staged / "inputs").replace(archive)
+        shutil.copytree(staged / "reports", report_folder, dirs_exist_ok=True)
+    print(f"Open: {report_folder / 'index.html'}")
+
+
+if __name__ == "__main__":
+    main()
