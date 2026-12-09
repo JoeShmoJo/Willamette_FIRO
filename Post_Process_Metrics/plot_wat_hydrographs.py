@@ -115,7 +115,8 @@ def system_curves(rules, targets, elevations, shared_ratings, model):
 
 
 PAGE_SCRIPT = """
-const {data, targets, rules, systemRules, methods} = JSON.parse(document.getElementById('data').textContent);
+const {targets, rules, systemRules, methods} = JSON.parse(document.getElementById('data').textContent);
+const data = window.watSeries;
 const components = document.getElementById('components');
 const schemes = document.getElementById('schemes');
 const years = document.getElementById('years');
@@ -231,8 +232,11 @@ def write_page(path, title, methods, data, locations, provenance, missing, targe
     )
     details = "".join(f"<li>{escape(case)}: {escape(note)}</li>" for case, note in provenance.items())
     warning = f'<p>Unavailable cases: {escape(", ".join(missing))}.</p>' if missing else ""
-    payload = json.dumps(dict(data=data, targets=targets, rules=rules, systemRules=system_rules, methods=methods),
+    payload = json.dumps(dict(targets=targets, rules=rules, systemRules=system_rules, methods=methods),
                          separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
+    data_scripts = '<script>window.watSeries = {};</script>' + "".join(
+        f'<script src="data/{case}.js"></script>' for case in data
+    )
     links = " · ".join(f'<a href="{name}_hydrographs.html">{name}</a>' for name in METHODS)
     links += ' · <a href="Comparison_hydrographs.html">Compare allocation schemes</a>'
     scheme_controls = ''
@@ -274,7 +278,8 @@ def write_page(path, title, methods, data, locations, provenance, missing, targe
         'A blank FIRO target contributes the ordinary rule curve. '
         'System outflow excludes Hills Creek and Green Peter to avoid counting their releases twice.</p>'
         f'<ul>{details}</ul></details>'
-        + f'<script id="data" type="application/json">{payload}</script><script>{PAGE_SCRIPT}</script></html>',
+        + data_scripts + f'<script id="data" type="application/json">{payload}</script>'
+        + f'<script>{PAGE_SCRIPT}</script></html>',
         encoding="utf-8",
     )
 
@@ -297,7 +302,8 @@ def main():
     calendar = pd.MultiIndex.from_arrays([days.month, days.day])
     rule_path, rule_table = conservation_rule_curve(args.watershed / "scripts/externalSVs")
     rules = calendar_curves(rule_table, reservoirs, calendar) if rule_table is not None else {}
-    args.output.mkdir(parents=True, exist_ok=True)
+    data_dir = args.output / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
     (args.output / "plotly.min.js").write_text(get_plotlyjs(), encoding="utf-8")
     all_data, all_provenance, all_missing, all_targets, all_system_rules = {}, {}, [], {}, {}
     all_locations = list(reservoirs)
@@ -311,6 +317,10 @@ def main():
                 years, rating, names, model = load_run(csv_path, case, reservoirs, elevations, fallback)
                 if years:
                     data[case] = years
+                    encoded = json.dumps(years, separators=(",", ":"), allow_nan=False)
+                    (data_dir / f"{case}.js").write_text(
+                        f"window.watSeries[{json.dumps(case)}] = {encoded};\n", encoding="utf-8",
+                    )
                     locations.extend(name for name in names if name not in locations)
                     curve, curve_note = target_curve(args.watershed, case, model, reservoirs, calendar)
                     system_rule, system_firo = system_curves(rules, curve, elevations, shared_ratings, model)
