@@ -37,20 +37,25 @@ function interpolate(value, from, to) {
     }
     return to[low] + (value - from[low]) * (to[high] - to[low]) / (from[high] - from[low]);
 }
-function elevationAxis(scale, traces) {
-    if (!scale) return null;
-    const [feet, kaf] = scale;
+function fittedRange(traces, axis) {
     let low = Infinity, high = -Infinity;
     for (const trace of traces) {
-        if (trace.yaxis === 'y2') continue;
-        for (const v of trace.y) {
-            if (Number.isFinite(v)) {
-                low = Math.min(low, v);
-                high = Math.max(high, v);
-            }
+        if ((trace.yaxis || 'y') !== axis) continue;
+        for (const value of trace.y) {
+            if (!Number.isFinite(value)) continue;
+            low = Math.min(low, value);
+            high = Math.max(high, value);
         }
     }
-    if (!Number.isFinite(low) || high < kaf[0] || low > kaf.at(-1)) return null;
+    if (!Number.isFinite(low)) return [0, 1];
+    const padding = Math.max((high - low) * .06, Math.abs(high) * .002, .01);
+    return [Math.max(0, low - padding), high + padding];
+}
+function elevationAxis(scale, range, traces) {
+    if (!scale) return null;
+    const [feet, kaf] = scale;
+    const [low, high] = range;
+    if (high < kaf[0] || low > kaf.at(-1)) return null;
     const bottom = interpolate(low, kaf, feet);
     const top = interpolate(high, kaf, feet);
     const rough = Math.max((top - bottom) / 5, .1);
@@ -62,7 +67,7 @@ function elevationAxis(scale, traces) {
     // A transparent point activates the overlay axis. The actual traces all use storage.
     traces.push({x:['2000-01-01'],y:[low],yaxis:'y3',type:'scatter',mode:'markers',
         opacity:0,showlegend:false,hoverinfo:'skip'});
-    return {overlaying:'y',matches:'y',anchor:'x',side:'right',showgrid:false,
+    return {overlaying:'y',matches:'y',anchor:'x',side:'right',showgrid:false,range,autorange:false,
         title:{text:'Elevation (ft)'},tickmode:'array',
         tickvals:labels.map(v => interpolate(v, feet, kaf)),
         ticktext:labels.map(v => Number(v.toFixed(2)).toString())};
@@ -112,13 +117,15 @@ function draw(section) {
         });
     });
     const axis = {type:'date',range:['2000-01-01','2000-12-31'],dtick:'M1',tickformat:'%b'};
-    const rightAxis = elevationAxis(elevationScales[reservoir], traces);
+    const storageRange = fittedRange(traces, 'y');
+    const flowRange = fittedRange(traces, 'y2');
+    const rightAxis = elevationAxis(elevationScales[reservoir], storageRange, traces);
     Plotly.react(section.querySelector('.chart'), traces, {
         height:570, margin:{l:65,r:rightAxis ? 85 : 16,t:16,b:80}, template:'plotly_white',
         xaxis:{...axis,showticklabels:false,anchor:'y'}, xaxis2:{...axis,matches:'x',anchor:'y2'},
-        yaxis:{domain:[.53,1],title:{text:system?'Storage above MinCon (KAF)':'Pool storage (KAF)'}},
+        yaxis:{domain:[.53,1],range:storageRange,autorange:false,title:{text:system?'Storage above MinCon (KAF)':'Pool storage (KAF)'}},
         ...(rightAxis ? {yaxis3:rightAxis} : {}),
-        yaxis2:{domain:[0,.44],title:{text:'Outflow (cfs)'}},
+        yaxis2:{domain:[0,.44],range:flowRange,autorange:false,title:{text:'Outflow (cfs)'}},
         legend:{orientation:'h',y:-.08},hovermode:'closest',
     }, {responsive:true,displaylogo:false});
 }
@@ -137,6 +144,8 @@ function redraw() {
 schemes?.addEventListener('change',redraw);
 components.addEventListener('change',redraw);
 years.addEventListener('change',redraw);
-sections.forEach(section => section.addEventListener('toggle',() => draw(section)));
+sections.forEach(section => section.addEventListener('toggle', () => {
+    if (section.open) requestAnimationFrame(() => draw(section));
+}));
 redraw();
 </script></html>
