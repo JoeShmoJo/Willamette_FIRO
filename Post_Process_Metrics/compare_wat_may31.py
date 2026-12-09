@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+from plotly.offline import get_plotlyjs
 from plotly.subplots import make_subplots
 
 from run_csv_por_plots import conservation_storage_ratings
@@ -166,6 +167,7 @@ def build(watershed, output):
     combined = pd.concat([frame.loc[years] for frame in frames])
     ranges = [[0, max(1, combined[name].max() * 1.07)] for name in locations]
     output.mkdir(parents=True, exist_ok=True)
+    (output / "plotly.min.js").write_text(get_plotlyjs(), encoding="utf-8")
     for method in METHODS:
         page = output / f"{method}.html"
         write_page(page, method, all_cases[method], all_sources[method], locations, years, ranges, elevation_source)
