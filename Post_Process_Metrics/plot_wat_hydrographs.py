@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from plotly.offline import get_plotlyjs
 
-from run_csv_por_plots import captured_firo_target, conservation_rule_curve
+from run_csv_por_plots import captured_firo_target, conservation_rule_curve, conservation_storage_ratings
 
 from compare_wat_may31 import (
     COMPONENTS, METHODS, PERIOD, REPO, SYSTEM, min_con_thresholds,
@@ -69,7 +69,7 @@ def target_curve(watershed, case, model, reservoirs, calendar):
     else:
         path = watershed / relative
         if not path.is_file():
-            return {}, f"FIRO target unavailable: {relative}."
+            return None, f"FIRO target unavailable: {relative}."
         table = pd.read_csv(path, encoding="utf-8-sig", comment="#").set_index(["Month", "Day"])
         source = f"FIRO target from the current watershed file ({relative})."
     return calendar_curves(table, reservoirs, calendar), source
@@ -89,8 +89,33 @@ def calendar_curves(table, reservoirs, calendar):
     return curves
 
 
+def system_curves(rules, targets, elevations, shared_ratings, model):
+    """Sum curve storage using the same MinCon basis as the simulated system series."""
+    names = list(elevations.index)
+    if any(name not in rules for name in names):
+        return None, None
+    levels = pd.DataFrame([elevations.to_numpy()], columns=elevations.index.str.casefold())
+    captured = {name.casefold(): rating for name, rating in conservation_storage_ratings(model, levels).items()}
+    ordinary, firo = [], []
+    for name in names:
+        elevation, storage, minimum = captured.get(name.casefold(), shared_ratings[name])
+        rule = np.asarray(rules[name], dtype=float)
+        ordinary.append(np.maximum(np.interp(rule, elevation, storage) - minimum, 0))
+        if targets is not None:
+            target = np.asarray(targets.get(name, rule), dtype=float)
+            target = np.fmax(rule, target)
+            target[~np.isfinite(rule)] = np.nan
+            firo.append(np.maximum(np.interp(target, elevation, storage) - minimum, 0))
+
+    def summed(curves):
+        values = pd.Series(np.sum(curves, axis=0) / 1000)
+        return json.loads(values.to_json(orient="values", double_precision=3))
+
+    return summed(ordinary), summed(firo) if firo else None
+
+
 PAGE_SCRIPT = """
-const {data, targets, rules} = JSON.parse(document.getElementById('data').textContent);
+const {data, targets, rules, systemRules} = JSON.parse(document.getElementById('data').textContent);
 const components = document.getElementById('components');
 const years = document.getElementById('years');
 const status = document.getElementById('status');
@@ -123,13 +148,22 @@ function draw(section) {
         traces.push({x:calendar(2000).x,y:rules[reservoir],type:'scatter',mode:'lines',
             name:'Reference rule curve',line:{color:'#171717',dash:'dash',width:2.5}});
     }
+    const shownRules = new Set();
     activeComponents.forEach(code => {
         const style = dashes[codes.indexOf(code)];
+        const systemRule = systemRules[code];
+        const signature = JSON.stringify(systemRule);
+        if (system && systemRule?.some(value => value !== null) && !shownRules.has(signature)) {
+            shownRules.add(signature);
+            traces.push({x:calendar(2000).x,y:systemRule,type:'scatter',mode:'lines',
+                name:'System rule curve · '+code,line:{color:'#171717',dash:'dash',width:2.5},
+                hovertemplate:'%{x|%b %d}: %{y:,.2f} KAF<extra>%{fullData.name}</extra>'});
+        }
         const target = targets[code]?.[reservoir];
-        if (!system && target?.some(value => value !== null)) {
+        if (target?.some(value => value !== null)) {
             traces.push({x:calendar(2000).x,y:target,type:'scatter',mode:'lines',
                 name:code+' FIRO target',line:{color:'#505763',dash:style,width:2.5},
-                hovertemplate:'%{x|%b %d}: %{y:,.2f} ft<extra>%{fullData.name}</extra>'});
+                hovertemplate:'%{x|%b %d}: %{y:,.2f} '+units+'<extra>%{fullData.name}</extra>'});
         }
         activeYears.forEach((year,index) => {
             const {x,dates} = calendar(Number(year));
@@ -173,7 +207,7 @@ redraw();
 """
 
 
-def write_page(path, method, data, locations, provenance, missing, targets, rules):
+def write_page(path, method, data, locations, provenance, missing, targets, rules, system_rules):
     def checks(values, selected):
         return "".join(f'<label><input type="checkbox" value="{value}"'
                        f'{" checked" if value == selected else ""}> {value}</label>' for value in values)
@@ -189,7 +223,7 @@ def write_page(path, method, data, locations, provenance, missing, targets, rule
     )
     details = "".join(f"<li>{escape(case)}: {escape(note)}</li>" for case, note in provenance.items())
     warning = f'<p>Unavailable cases: {escape(", ".join(missing))}.</p>' if missing else ""
-    payload = json.dumps(dict(data=data, targets=targets, rules=rules),
+    payload = json.dumps(dict(data=data, targets=targets, rules=rules, systemRules=system_rules),
                          separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
     links = " · ".join(f'<a href="{name}_hydrographs.html">{name}</a>' for name in METHODS)
     path.write_text(
@@ -213,6 +247,8 @@ def write_page(path, method, data, locations, provenance, missing, targets, rule
         '<p id="status" aria-live="polite"></p>' + warning + sections
         + '<details><summary>System definition and run sources</summary>'
         '<p>System storage sums storage above MinCon across the 11 FIRO reservoirs. '
+        'The system rule and FIRO curves sum reservoir storage targets on the same basis. '
+        'A blank FIRO target contributes the ordinary rule curve. '
         'System outflow excludes Hills Creek and Green Peter to avoid counting their releases twice.</p>'
         f'<ul>{details}</ul></details>'
         + f'<script id="data" type="application/json">{payload}</script><script>{PAGE_SCRIPT}</script></html>',
@@ -229,6 +265,11 @@ def main():
     reservoirs = list(projects.project_name)
     _, elevations = read_min_con(args.watershed, reservoirs)
     fallback = shared_min_con_ratings(elevations)
+    shared = pd.read_csv(REPO / "shared/common_data/ElevStor.csv")
+    shared_ratings = {}
+    for name, group in shared[shared.Reservoir.isin(reservoirs)].groupby("Reservoir"):
+        ordered = group.sort_values("Elev")
+        shared_ratings[name] = (ordered.Elev.to_numpy(), ordered.Stor.to_numpy(), fallback[name])
     days = pd.date_range("2000-01-01", "2000-12-31")
     calendar = pd.MultiIndex.from_arrays([days.month, days.day])
     rule_path, rule_table = conservation_rule_curve(args.watershed / "scripts/externalSVs")
@@ -236,7 +277,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "plotly.min.js").write_text(get_plotlyjs(), encoding="utf-8")
     for method in METHODS:
-        data, provenance, missing, targets = {}, {}, [], {}
+        data, provenance, missing, targets, system_rules = {}, {}, [], {}, {}
         locations = list(reservoirs)
         for code in COMPONENTS:
             case = f"{method}_{code}"
@@ -246,7 +287,15 @@ def main():
                 if years:
                     data[code] = years
                     locations.extend(name for name in names if name not in locations)
-                    targets[code], curve_note = target_curve(args.watershed, case, model, reservoirs, calendar)
+                    curve, curve_note = target_curve(args.watershed, case, model, reservoirs, calendar)
+                    system_rule, system_firo = system_curves(rules, curve, elevations, shared_ratings, model)
+                    targets[code] = dict(curve or {})
+                    if system_rule is not None:
+                        system_rules[code] = system_rule
+                    else:
+                        curve_note += " System curves unavailable: incomplete ordinary rule-curve inputs."
+                    if system_firo is not None:
+                        targets[code][SYSTEM] = system_firo
                     provenance[case] = f"{csv_path.relative_to(args.watershed)}. {rating} {curve_note}"
                     continue
             missing.append(case)
@@ -255,7 +304,7 @@ def main():
         path = args.output / f"{method}_hydrographs.html"
         if rule_path:
             provenance["Reference rule curve"] = str(rule_path)
-        write_page(path, method, data, locations, provenance, missing, targets, rules)
+        write_page(path, method, data, locations, provenance, missing, targets, rules, system_rules)
         print(path)
 
 
