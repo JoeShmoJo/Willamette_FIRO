@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from plotly.offline import get_plotlyjs
 
-from run_csv_por_plots import captured_firo_target, conservation_rule_curve, conservation_storage_ratings
+from run_csv_por_plots import captured_firo_target, conservation_storage_ratings
 
 from compare_wat_may31 import (
     COMPONENTS, METHODS, PERIOD, REPO, SYSTEM, min_con_thresholds,
@@ -207,7 +207,7 @@ function draw(section) {
     const cases = selectedCases();
     if (!system && rules[reservoir]?.some(value => value !== null)) {
         traces.push({x:calendar(2000).x,y:rules[reservoir],type:'scatter',mode:'lines',
-            name:'Reference rule curve',line:{color:'#171717',dash:'dash',width:2.5}});
+            name:'FIRO design rule curve',line:{color:'#171717',dash:'dash',width:2.5}});
     }
     const shownRules = new Set();
     cases.forEach(({method,code,key}) => {
@@ -218,7 +218,7 @@ function draw(section) {
         if (system && systemRule?.some(value => value !== null) && !shownRules.has(signature)) {
             shownRules.add(signature);
             traces.push({x:calendar(2000).x,y:systemRule,type:'scatter',mode:'lines',
-                name:'System rule curve · '+key,line:{color:'#171717',dash:'dash',width:2.5},
+                name:'System design rule curve · '+key,line:{color:'#171717',dash:'dash',width:2.5},
                 hovertemplate:'%{x|%b %d}: %{y:,.2f} KAF<extra>%{fullData.name}</extra>'});
         }
         const target = targets[key]?.[reservoir];
@@ -332,7 +332,7 @@ def write_page(path, title, methods, data, locations, provenance, missing, targe
         '<p id="status" aria-live="polite"></p></div>'
         '<p>Calendar years set the color. Components set the line style. ' + scheme_note +
         'The right-hand elevation scale uses the shared elevation–storage rating. '
-        'Gray lines are configured FIRO targets. The black dashed line is the reference rule curve where available. '
+        'Gray lines are configured FIRO targets. The black dashed line is the 2001 rule curve used for FIRO design. '
         'Dates outside a run and days with blank FIRO targets appear as gaps.</p>'
         + warning + sections
         + '<details><summary>System definition and run sources</summary>'
@@ -371,8 +371,13 @@ def main():
     }
     days = pd.date_range("2000-01-01", "2000-12-31")
     calendar = pd.MultiIndex.from_arrays([days.month, days.day])
-    rule_path, rule_table = conservation_rule_curve(args.watershed / "scripts/externalSVs")
-    rules = calendar_curves(rule_table, reservoirs, calendar) if rule_table is not None else {}
+    rule_path = Path("source/shared/common_data/FIRO_Design_Rule_Curves_2001.csv")
+    rule_table = pd.read_csv(REPO.parent / rule_path, parse_dates=["Date"])
+    dates = rule_table.pop("Date")
+    if not dates.equals(pd.Series(pd.date_range("2001-01-01", "2001-12-31"), name="Date")):
+        raise ValueError(f"Expected the complete 2001 FIRO design calendar in {rule_path}")
+    rule_table.index = pd.MultiIndex.from_arrays([dates.dt.month, dates.dt.day])
+    rules = calendar_curves(rule_table, reservoirs, calendar)
     display_rules = storage_curves(rules, ratings)
     data_dir = args.output / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -409,8 +414,7 @@ def main():
         if not data:
             raise ValueError(f"No {method} exports with calendar-year data")
         path = args.output / f"{method}_hydrographs.html"
-        if rule_path:
-            provenance["Reference rule curve"] = str(rule_path)
+        provenance["FIRO design rule curve"] = str(rule_path)
         write_page(path, method, [method], data, locations, provenance, missing, targets, display_rules, system_rules, elevation_scales)
         print(path)
         all_data.update(data)
