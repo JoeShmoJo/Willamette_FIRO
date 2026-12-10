@@ -35,3 +35,13 @@ python source/Post_Process_Metrics/rank_wat_storage.py ../shared/common_data/Dai
 Open `SalemFlow/index.html` after generating the table.
 
 Open `SalemFlow/system.html` to sort annual System changes across all alternatives.
+
+## Conservation-season tributary target misses
+
+Open `SalemFlow/tributary.html` to compare February 1–December 1 target
+misses with NOFIRO, by tributary or across the system. The report uses the
+archived daily outflows and reconstructs target flows from the repository's
+minimum-flow and withdrawal schedules.
+
+From this folder, regenerate it with
+`python source/Post_Process_Metrics/tributary_misses.py`.

@@ -81,7 +81,7 @@ td.metric{white-space:nowrap;padding-left:12px;padding-right:12px}
 td.metric .percent{display:inline-block;min-width:4.5em;color:#425b70}
 td.system,thead .system{border-left:2px solid #ccd9df;border-right:2px solid #ccd9df}
 </style>
-<nav><a href="../index.html">WAT analysis</a> · <a href="system.html">Sortable system comparison</a></nav>
+<nav><a href="../index.html">WAT analysis</a> · <a href="system.html">Sortable system comparison</a> · <a href="tributary.html">Tributary target misses</a></nav>
 <h1>Storage change by Salem flow rank</h1>
 <p>Years are ordered from lowest to highest cumulative Salem unregulated flow from February 1 through
 August 31. Flow volumes are in KAF. The two shorter periods show how much of that volume arrived before May.</p>
