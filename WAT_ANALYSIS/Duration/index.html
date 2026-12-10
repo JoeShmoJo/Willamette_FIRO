@@ -38,7 +38,7 @@ function draw(section, index) {
     const percent = [0, ...values.map((_, rank) => 100 * (rank + 1) / values.length)];
     const storage = [values[0], ...values];
     return {type:'scatter', mode:'lines', name:caseName, x:percent, y:storage,
-      line:{shape:'vh', color:baseline ? '#292929' : colors[component],
+      line:{shape:'linear', color:baseline ? '#292929' : colors[component],
         dash:baseline ? 'dot' : caseName.startsWith('OSFIRO') ? 'dash' : 'solid', width:2},
       hovertemplate:'Exceedance rank %{x:.1f}%<br>%{y:.2f} KAF<extra>%{fullData.name}</extra>'};
   });
