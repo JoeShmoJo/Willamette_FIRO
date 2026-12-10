@@ -116,7 +116,7 @@ def write_page(output, method, cases, sources, locations, years, ranges, elevati
             figure.update_yaxes(range=ranges[row - 1], showticklabels=column == 1, row=row, col=column)
     figure.update_layout(height=180 * len(locations) + 85, template="plotly_white",
                          margin=dict(l=65, r=125, t=45, b=20))
-    links = " · ".join(f'<a href="{name}.html">{name}</a>' for name in METHODS)
+    links = '<a href="../index.html">WAT analysis</a> · ' + " · ".join(f'<a href="{name}.html">{name}</a>' for name in METHODS)
     links += ' · <a href="settings.html">Model settings audit</a>'
     provenance = "".join(
         f"<li>{case_label}: {escape(sources[code])}</li>" for code, case_label in zip(codes, labels)
@@ -243,7 +243,7 @@ def write_settings(output, models, baseline):
         '<style>body{font:15px system-ui;margin:24px;color:#233849}table{border-collapse:collapse}'
         'td,th{padding:6px;border-bottom:1px solid #dbe3ea;overflow-wrap:anywhere;max-width:620px}'
         'th{text-align:left}pre{white-space:pre-wrap}</style>'
-        '<nav><a href="PGFIRO.html">PGFIRO</a> · <a href="OSFIRO.html">OSFIRO</a></nav>'
+        '<nav><a href="../index.html">WAT analysis</a> · <a href="PGFIRO.html">PGFIRO</a> · <a href="OSFIRO.html">OSFIRO</a></nav>'
         '<h1>WAT model settings audit</h1>' + heading
         + '<h2>Expected FIRO, PFO, BiOp and withdrawal settings</h2>' + checks_html
         + '<h2>Common recorded settings</h2>' + group_table(common)

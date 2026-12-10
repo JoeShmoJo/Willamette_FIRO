@@ -305,7 +305,7 @@ def write_page(path, title, methods, data, locations, provenance, missing, targe
     data_scripts = '<script>window.watSeries = {};</script>' + "".join(
         f'<script src="data/{case}.js"></script>' for case in data
     )
-    links = " · ".join(f'<a href="{name}_hydrographs.html">{name}</a>' for name in METHODS)
+    links = '<a href="../index.html">WAT analysis</a> · ' + " · ".join(f'<a href="{name}_hydrographs.html">{name}</a>' for name in METHODS)
     links += ' · <a href="Comparison_hydrographs.html">Compare allocation schemes</a>'
     scheme_controls = ''
     scheme_note = ''
