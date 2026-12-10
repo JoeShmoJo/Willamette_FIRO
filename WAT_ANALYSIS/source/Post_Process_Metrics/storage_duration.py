@@ -44,6 +44,7 @@ summary{{cursor:pointer;font-size:1.15rem;font-weight:600}}
 <h1>Storage duration curves</h1>
 <p>Storage above minimum conservation pool, in thousand acre-feet (KAF).
 Each curve ranks the annual storage values used in the box plots from highest to lowest.
+Flat sections show years with the same storage.
 System values sum reservoir storage for each year before ranking.</p>
 {baseline_note}
 <header><label>Storage date <select id="date">{dates}</select></label>
@@ -64,16 +65,12 @@ function draw(section, index) {{
     const values = curves[date.value][caseName][location];
     const baseline = caseName === 'NOFIRO';
     const component = 'ACEHIJKM'.indexOf(caseName.slice(-1));
-    const percent = [];
-    const storage = values.filter((value, rank) => {{
-      if (value === values[rank + 1]) return false;
-      percent.push(100 * (rank + 1) / values.length);
-      return true;
-    }});
-    return {{type:'scatter', mode:'lines+markers', name:caseName, x:percent, y:storage,
-      marker:{{size:3}}, line:{{color:baseline ? '#292929' : colors[component],
+    const percent = [0, ...values.map((_, rank) => 100 * (rank + 1) / values.length)];
+    const storage = [values[0], ...values];
+    return {{type:'scatter', mode:'lines', name:caseName, x:percent, y:storage,
+      line:{{shape:'vh', color:baseline ? '#292929' : colors[component],
         dash:baseline ? 'dot' : caseName.startsWith('OSFIRO') ? 'dash' : 'solid', width:2}},
-      hovertemplate:'%{{x:.1f}}% of years<br>%{{y:.2f}} KAF<extra>%{{fullData.name}}</extra>'}};
+      hovertemplate:'Exceedance rank %{{x:.1f}}%<br>%{{y:.2f}} KAF<extra>%{{fullData.name}}</extra>'}};
   }});
   Plotly.react(section.querySelector('.plot'), traces, {{
     title:{{text:location + ' · ' + date.value}},
