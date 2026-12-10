@@ -39,7 +39,8 @@ Open `SalemFlow/system.html` to sort annual System changes across all alternativ
 ## Conservation-season tributary target misses
 
 Open `SalemFlow/tributary.html` to compare February 1–December 1 target
-misses with NOFIRO, by tributary or across the system. The report uses the
+misses with NOFIRO, by tributary or across the system. System totals add
+missed days across tributaries, including overlapping dates. The report uses the
 archived daily outflows and reconstructs target flows from the repository's
 minimum-flow and withdrawal schedules.
 

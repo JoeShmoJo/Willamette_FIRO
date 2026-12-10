@@ -22,15 +22,15 @@ td span{color:#425b70;margin-left:.25em}
 </style>
 <nav><a href="../index.html">WAT analysis</a> · <a href="system.html">System storage</a> · <a href="index.html">Reservoir storage</a></nav>
 <h1>Conservation-season tributary target misses</h1>
-<p>February 1–December 1, inclusive. A System miss is a day when at least one assessed tributary
-misses that target. Each cell shows the following three day counts in order. FIRO columns also show
-the change from NOFIRO in parentheses. A negative change means fewer missed days. Click a heading to sort.</p>
+<p>February 1–December 1, inclusive. The System total adds missed days across tributaries.
+For example, 3 days at one tributary and 4 at another count as 7 System target-days, even when dates overlap. Each cell shows the following three day counts in order. FIRO columns also show
+the percent change from NOFIRO in parentheses. A negative percentage means fewer missed days.
+A dash marks percent change when the NOFIRO count is zero. Click a heading to sort.</p>
 <ol>
   <li><strong>Combined missed</strong> — below the BiOp minimum plus withdrawal demand.</li>
   <li><strong>BiOp met, combined missed</strong> — the BiOp minimum was met but the combined target was missed.</li>
   <li><strong>BiOp missed</strong> — below the BiOp minimum.</li>
 </ol>
-<p>The last two categories can overlap on a System day when different tributaries miss different targets.</p>
 <details><summary>Targets and coverage</summary>
 <p>This screen compares daily pool outflow with the recurring target reconstructed from the
 repository’s MinFlowConfig.csv plus WithdrawalConfig.csv. The archived WAT exports contain the
@@ -62,7 +62,7 @@ const count = document.getElementById('count');
 const rank = 'Salem rank';
 const fixed = [rank, 'Year', 'Feb–Aug (KAF)', 'NOFIRO'];
 const format = new Intl.NumberFormat('en-US', {maximumFractionDigits:1});
-const delta = new Intl.NumberFormat('en-US', {signDisplay:'exceptZero'});
+const percent = new Intl.NumberFormat('en-US', {style:'percent', maximumFractionDigits:1, signDisplay:'exceptZero'});
 let sort = rank;
 let direction = 1;
 for (const name of locations) locationSelect.add(new Option(name === 'Green Peter' ? 'Green Peter (at Foster)' : name, name));
@@ -98,14 +98,16 @@ function render() {
     th.append(button);
     row.append(th);
   }
-  count.textContent = years.length + ' complete paired seasons. Counts and changes are in days.';
+  count.textContent = years.length + ' complete paired seasons. Counts are in ' +
+    (location === 0 ? 'tributary target-days.' : 'days.') + ' Changes from NOFIRO are percentages.';
   body.innerHTML = order.map(i => {
     const [year, volume] = years[i];
     const baseline = misses.NOFIRO[i].map(values => values[location]);
     const cells = cases.filter(name => name === 'NOFIRO' || visible.includes(name)).map(name => {
       const values = misses[name][i].map((counts, j) => {
         const days = counts[location];
-        const change = name === 'NOFIRO' ? '' : ' <span>(' + delta.format(days - baseline[j]) + ')</span>';
+        const relative = baseline[j] === 0 ? '—' : percent.format((days - baseline[j]) / baseline[j]);
+        const change = name === 'NOFIRO' ? '' : ' <span>(' + relative + ')</span>';
         return '<div class="metric" title="' + labels[j] + '">' + days + change + '</div>';
       });
       return '<td>' + values.join('') + '</td>';
