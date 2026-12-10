@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from compare_wat_may31 import (
-    COMPONENTS, METHODS, NOFIRO, PERIOD, REPO, load_case, read_min_con,
+    COMPONENTS, METHODS, NOFIRO, PERIOD, REPO, SYSTEM, load_case, read_min_con,
     shared_min_con_ratings,
 )
 
@@ -39,12 +39,14 @@ def comparison(inputs, flows):
     _, elevations = read_min_con(inputs, reservoirs)
     ratings = shared_min_con_ratings(elevations)
     alternatives = [f"{method}_{code}" for method in METHODS for code in COMPONENTS]
+    locations = [SYSTEM, *reservoirs]
     results = {}
     for label, month_day in DATES.items():
         samples = {}
         for case in [NOFIRO, *alternatives]:
             export = inputs / "runs" / case / PERIOD / f"{case}-{PERIOD}.csv.gz"
-            samples[case], _, _ = load_case(export, case, elevations, ratings, month_day)
+            sample, _, _ = load_case(export, case, elevations, ratings, month_day)
+            samples[case] = sample[locations]
         years = flows.index
         for sample in samples.values():
             years = years.intersection(sample.dropna().index)
@@ -58,7 +60,7 @@ def comparison(inputs, flows):
             "changes": {case: (sample.loc[ranked.index] - baseline).to_numpy().tolist()
                         for case, sample in samples.items()},
         }
-    return {"locations": list(baseline.columns), "alternatives": alternatives, "dates": results}
+    return {"locations": locations, "alternatives": alternatives, "dates": results}
 
 
 def write_page(path, data):
@@ -75,6 +77,9 @@ table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:
 th,td{padding:6px 9px;text-align:right;border-bottom:1px solid #dbe3ea}
 thead th{position:sticky;top:0;background:#eef4f7;vertical-align:bottom}
 tbody tr:nth-child(even){background:#f5f8fa}
+td.metric{white-space:nowrap;padding-left:12px;padding-right:12px}
+td.metric .percent{display:inline-block;min-width:4.5em;color:#425b70}
+td.system,thead .system{border-left:2px solid #ccd9df;border-right:2px solid #ccd9df}
 </style>
 <a href="../index.html">WAT analysis</a>
 <h1>Storage change by Salem flow rank</h1>
@@ -82,11 +87,10 @@ tbody tr:nth-child(even){background:#f5f8fa}
 August 31. Flow volumes are in KAF. The two shorter periods show how much of that volume arrived before May.</p>
 <p>Each value compares storage above MinCon with NOFIRO in the same year. Percent change is
 100 × (FIRO storage − NOFIRO storage) / NOFIRO storage. Percent change is undefined when NOFIRO
-storage is zero. Select KAF to see the absolute change in those years. The System column uses the
+storage is zero. Each cell shows the signed change in KAF alongside the percent change. The System column uses the
 sum of reservoir storage before calculating the change.</p>
 <label>Storage date <select id="date"></select></label>
 <label>Alternative <select id="case"></select></label>
-<label>Show <select id="units"><option value="percent">Percent change</option><option value="kaf">Change (KAF)</option></select></label>
 <p id="count"></p>
 <div class="scroll"><table><thead></thead><tbody></tbody></table></div>
 <script id="data" type="application/json">""" + payload + """</script>
@@ -94,7 +98,6 @@ sum of reservoir storage before calculating the change.</p>
 const data = JSON.parse(document.getElementById('data').textContent);
 const date = document.getElementById('date');
 const alternative = document.getElementById('case');
-const units = document.getElementById('units');
 const head = document.querySelector('thead');
 const body = document.querySelector('tbody');
 for (const day of Object.keys(data.dates)) date.add(new Option(day));
@@ -102,21 +105,23 @@ for (const name of data.alternatives) alternative.add(new Option(name));
 const flow = new Intl.NumberFormat('en-US', {maximumFractionDigits:1});
 const change = new Intl.NumberFormat('en-US', {minimumFractionDigits:2, maximumFractionDigits:2, signDisplay:'exceptZero'});
 const columns = ['Rank', 'Year', 'Feb–Aug (KAF)', 'Feb–Apr (KAF)', 'May–Aug (KAF)', ...data.locations];
-head.innerHTML = '<tr>' + columns.map(name => '<th scope="col">' + name + '</th>').join('') + '</tr>';
+head.innerHTML = '<tr>' + columns.map((name,i) => '<th scope="col"' + (i === 5 ? ' class="system"' : '') + '>' + name + '</th>').join('') + '</tr>';
 function render() {
   const {years, baseline, changes} = data.dates[date.value];
   document.getElementById('count').textContent = years.length + ' years with complete flow and storage across all runs.';
   body.innerHTML = years.map(([year, total, early, late], i) => {
     const metrics = changes[alternative.value][i].map((delta, j) => {
       const base = baseline[i][j];
-      const value = units.value === 'kaf' ? change.format(delta) : base === 0 ? '—' : change.format(100 * delta / base) + '%';
-      return '<td title="NOFIRO ' + base.toFixed(2) + ' KAF, change ' + change.format(delta) + ' KAF">' + value + '</td>';
+      const percent = base === 0 ? '—' : change.format(100 * delta / base) + '%';
+      return '<td class="metric' + (j === 0 ? ' system' : '') + '" title="NOFIRO ' +
+        base.toFixed(2) + ' KAF, FIRO ' + (base + delta).toFixed(2) + ' KAF">' +
+        change.format(delta) + ' KAF <span class="percent">' + percent + '</span></td>';
     });
     return '<tr><td>' + (i + 1) + '</td><th scope="row">' + year + '</th>' +
       [total,early,late].map(value => '<td>' + flow.format(value) + '</td>').join('') + metrics.join('') + '</tr>';
   }).join('');
 }
-for (const control of [date, alternative, units]) control.addEventListener('change', render);
+for (const control of [date, alternative]) control.addEventListener('change', render);
 render();
 </script></html>
 """, encoding="utf-8")

@@ -22,13 +22,14 @@ The scripts use NumPy, pandas, and Plotly.
 
 ## Storage change in Salem flow order
 
-From this folder, run the following with daily, calendar-dated Salem
-unregulated flow. Substitute the CSV's actual column names and units.
+From this folder, run the following with the archived daily, calendar-dated
+Salem unregulated flow.
 The generated table compares each FIRO run with NOFIRO on May 31 and
-September 1, using the same storage-above-MinCon calculation as the box plots.
+September 1, using the same storage-above-MinCon calculation as the box plots. Each cell displays
+both KAF and percent change.
 
 ```
-python source/Post_Process_Metrics/rank_wat_storage.py ../shared/common_data/Daily_Unreg.csv --date-column Date --salem-column Salem --flow-units cfs
+python source/Post_Process_Metrics/rank_wat_storage.py ../shared/common_data/Daily_Unreg.csv --date-column Date --salem-column SLM_Unreg --flow-units cfs
 ```
 
 Open `SalemFlow/index.html` after generating the table.

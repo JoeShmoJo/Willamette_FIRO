@@ -30,12 +30,18 @@ REPORTS = {
 }
 
 
-def write_index(folder):
+def write_index(folder, existing_output=None):
     content = []
-    for heading, links in REPORTS.items():
+    reports = dict(REPORTS)
+    salem_root = existing_output if existing_output is not None else folder
+    salem_page = "SalemFlow/index.html"
+    if (salem_root / salem_page).is_file():
+        reports["Storage change by Salem flow rank"] = (("Compare with NOFIRO", salem_page),)
+    for heading, links in reports.items():
         for _, relative in links:
-            if not (folder / relative).is_file():
-                raise FileNotFoundError(folder / relative)
+            root = salem_root if relative == salem_page else folder
+            if not (root / relative).is_file():
+                raise FileNotFoundError(root / relative)
         items = "".join(f'<li><a href="{relative}">{label}</a></li>' for label, relative in links)
         content.append(f"<section><h2>{heading}</h2><ul>{items}</ul></section>")
     (folder / "index.html").write_text(
@@ -96,7 +102,7 @@ def main():
         may = build_storage(watershed, folder / "May31", (5, 31), args.baseline_report)
         sep = build_storage(watershed, folder / "Sep01", (9, 1), args.baseline_report)
         write_duration_page(folder / "Duration", {"May 31": may, "September 1": sep})
-        write_index(folder)
+        write_index(folder, existing_output=output)
         shutil.copytree(folder, output, dirs_exist_ok=True)
     print(f"Open: {output / 'index.html'}")
 
