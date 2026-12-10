@@ -9,6 +9,8 @@ from tempfile import TemporaryDirectory
 
 from compare_wat_may31 import build as build_storage
 
+from storage_duration import write_duration_page
+
 REPORTS = {
     "Hydrographs": (
         ("Compare PGFIRO and OSFIRO", "Hydrographs/Comparison_hydrographs.html"),
@@ -23,6 +25,7 @@ REPORTS = {
         ("PGFIRO", "Sep01/PGFIRO.html"),
         ("OSFIRO", "Sep01/OSFIRO.html"),
     ),
+    "Storage duration curves": (("May 31 and September 1", "Duration/index.html"),),
     "Model settings": (("Run settings audit", "Sep01/settings.html"),),
 }
 
@@ -48,6 +51,7 @@ def write_index(folder):
         'and optimizes under shared downstream limits.</p>'
         '<p><strong>OSFIRO (Optimized Shares)</strong> starts with downstream capacity shares based on '
         'upstream conservation storage, then optimizes under the same limits.</p>'
+        '<p><strong>NOFIRO</strong> is the baseline with FIRO space and perfect-forecast prerelease disabled.</p>'
         '<h2>How the FIRO curves are constructed</h2>'
         '<table><thead><tr><th scope="col">Step</th>'
         '<th scope="col">Start with reservoir FIRO limits (PGFIRO)</th>'
@@ -89,8 +93,9 @@ def main():
             [sys.executable, str(hydrographs), str(watershed), "--output", str(folder / "Hydrographs")],
             check=True,
         )
-        build_storage(watershed, folder / "May31", (5, 31), args.baseline_report)
-        build_storage(watershed, folder / "Sep01", (9, 1), args.baseline_report)
+        may = build_storage(watershed, folder / "May31", (5, 31), args.baseline_report)
+        sep = build_storage(watershed, folder / "Sep01", (9, 1), args.baseline_report)
+        write_duration_page(folder / "Duration", {"May 31": may, "September 1": sep})
         write_index(folder)
         shutil.copytree(folder, output, dirs_exist_ok=True)
     print(f"Open: {output / 'index.html'}")

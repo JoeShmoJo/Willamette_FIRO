@@ -16,6 +16,7 @@ from run_csv_por_plots import conservation_storage_ratings
 
 REPO = Path(__file__).resolve().parents[1]
 METHODS = ("PGFIRO", "OSFIRO")
+NOFIRO = "NOFIRO"
 COMPONENTS = "ACEHIJKM"
 PERIOD = "POR_1935-2019"
 SYSTEM = "System"
@@ -89,20 +90,21 @@ def min_con_thresholds(csv_path, case, elevations, reference_ratings):
 
 def write_page(output, method, cases, sources, locations, years, ranges, elevation_source, label, end_label):
     cases = {code: values.reindex(years) for code, values in cases.items()}
-    table = pd.DataFrame({code: (cases[code].median() if code in cases else np.nan)
-                          for code in COMPONENTS}, index=locations)
+    codes = (NOFIRO, *COMPONENTS)
+    labels = [code if code == NOFIRO else f"{method}_{code}" for code in codes]
+    table = pd.DataFrame({label: (cases[code].median() if code in cases else np.nan)
+                          for code, label in zip(codes, labels)}, index=locations)
     table.index.name = "Reservoir"
-    table.columns = [f"{method}_{code}" for code in COMPONENTS]
-    figure = make_subplots(rows=len(locations), cols=len(COMPONENTS),
-                           column_titles=[f"{method}_{code}" for code in COMPONENTS],
+    figure = make_subplots(rows=len(locations), cols=len(codes),
+                           column_titles=labels,
                            row_titles=locations, horizontal_spacing=.025, vertical_spacing=.018)
     for row, location in enumerate(locations, 1):
-        for column, code in enumerate(COMPONENTS, 1):
+        for column, (code, case_label) in enumerate(zip(codes, labels), 1):
             if code in cases:
                 data = cases[code][location]
                 figure.add_trace(go.Box(
-                    y=data, customdata=data.index, name=f"{method}_{code}",
-                    marker_color="#256585", boxpoints="all", jitter=.25, pointpos=0,
+                    y=data, customdata=data.index, name=case_label,
+                    marker_color="#555555" if code == NOFIRO else "#256585", boxpoints="all", jitter=.25, pointpos=0,
                     hovertemplate="%{customdata}: %{y:,.2f} KAF<extra></extra>",
                     showlegend=False,
                 ), row=row, col=column)
@@ -117,7 +119,7 @@ def write_page(output, method, cases, sources, locations, years, ranges, elevati
     links = " · ".join(f'<a href="{name}.html">{name}</a>' for name in METHODS)
     links += ' · <a href="settings.html">Model settings audit</a>'
     provenance = "".join(
-        f"<li>{method}_{code}: {escape(sources[code])}</li>" for code in COMPONENTS
+        f"<li>{case_label}: {escape(sources[code])}</li>" for code, case_label in zip(codes, labels)
     )
     output.write_text(
         '<!doctype html><html lang="en"><meta charset="utf-8">'
@@ -179,6 +181,20 @@ def write_settings(output, models, baseline):
                 differing.append("firoSpaceConfigCSV")
             checks.append([case, config.get("firoSpaceConfigCSV", "Unrecorded"),
                            ", ".join(differing) if differing else "Matches expected"])
+
+    config = models.get(NOFIRO, {}).get("compute", {}).get("effective_alternative_configuration")
+    if config is None:
+        checks.append([NOFIRO, missing, missing])
+    else:
+        settings[NOFIRO] = config
+        operation = operation_settings(models[NOFIRO])
+        if operation:
+            operations[NOFIRO] = operation
+        expected_baseline = {**expected, "firoActive": False, "firoPreRelease": False}
+        expected_baseline.pop("forecastTimeDays")
+        differing = [key for key, value in expected_baseline.items() if config.get(key) != value]
+        checks.append([NOFIRO, "FIRO space disabled" if config.get("firoActive") is False else "Check FIRO activation",
+                       ", ".join(differing) if differing else "Matches expected"])
 
     if baseline:
         model = json.loads(baseline.read_text(encoding="utf-8-sig"))
@@ -271,14 +287,22 @@ def build(watershed, output, month_day=(5, 31), baseline=None):
                 sources[code] = f"{csv_path.relative_to(watershed)}. {note}"
             else:
                 sources[code] = f"Missing {csv_path.relative_to(watershed)}."
+    baseline_csv = watershed / "runs" / NOFIRO / PERIOD / f"{NOFIRO}-{PERIOD}.csv.gz"
+    baseline_values = None
+    baseline_source = f"Missing {baseline_csv.relative_to(watershed)}."
+    if baseline_csv.is_file():
+        baseline_values, note, models[NOFIRO] = load_case(baseline_csv, NOFIRO, elevations, fallback, month_day)
+        baseline_source = f"{baseline_csv.relative_to(watershed)}. {note}"
     frames = [frame for cases in all_cases.values() for frame in cases.values()]
+    if baseline_values is not None:
+        frames.append(baseline_values)
     if not frames:
         raise ValueError(f"No WAT CSV exports found under {watershed / 'runs'}")
     years = sorted(set.intersection(*(set(frame[SYSTEM].dropna().index) for frame in frames)))
     if not years:
         raise ValueError(f"Available WAT runs have no common complete {label} records")
-    if len(frames) < len(METHODS) * len(COMPONENTS):
-        print(f"Found {len(frames)} of 16 exports. Missing runs are shown on the pages.")
+    if len(frames) < 1 + len(METHODS) * len(COMPONENTS):
+        print(f"Found {len(frames)} of 17 exports. Missing runs are shown on the pages.")
     locations = [*reservoirs, SYSTEM]
     combined = pd.concat([frame.loc[years] for frame in frames])
     ranges = [[0, max(1, combined[name].max() * 1.07)] for name in locations]
@@ -286,10 +310,19 @@ def build(watershed, output, month_day=(5, 31), baseline=None):
     (output / "plotly.min.js").write_text(get_plotlyjs(), encoding="utf-8")
     for method in METHODS:
         page = output / f"{method}.html"
-        write_page(page, method, all_cases[method], all_sources[method], locations, years, ranges, elevation_source, label, end_label)
+        cases = dict(all_cases[method])
+        if baseline_values is not None:
+            cases[NOFIRO] = baseline_values
+        sources = {**all_sources[method], NOFIRO: baseline_source}
+        write_page(page, method, cases, sources, locations, years, ranges, elevation_source, label, end_label)
         print(page)
     write_settings(output / "settings.html", models, baseline)
     print(f"Common complete {label} years: {len(years)} ({years[0]}–{years[-1]})")
+    samples = {f"{method}_{code}": frame.loc[years] for method, cases in all_cases.items()
+               for code, frame in cases.items()}
+    if baseline_values is not None:
+        samples = {NOFIRO: baseline_values.loc[years], **samples}
+    return samples
 
 
 def main():

@@ -12,7 +12,7 @@ from plotly.offline import get_plotlyjs
 from run_csv_por_plots import captured_firo_target, conservation_storage_ratings
 
 from compare_wat_may31 import (
-    COMPONENTS, METHODS, PERIOD, REPO, SYSTEM, min_con_thresholds,
+    COMPONENTS, METHODS, NOFIRO, PERIOD, REPO, SYSTEM, min_con_thresholds,
     read_min_con, shared_min_con_ratings,
 )
 
@@ -50,6 +50,8 @@ def load_run(csv_path, case, reservoirs, elevations, fallback):
 
 
 def target_curve(watershed, case, model, reservoirs, calendar):
+    if case == NOFIRO:
+        return None, "NOFIRO baseline has no FIRO target overlay."
     compute = model.get("compute", {})
     config = compute.get("effective_alternative_configuration") or {}
     if config.get("firoActive") is False:
@@ -128,12 +130,15 @@ const {targets, rules, systemRules, methods, elevationScales} = JSON.parse(docum
 const data = window.watSeries;
 const components = document.getElementById('components');
 const schemes = document.getElementById('schemes');
+const baseline = document.getElementById('baseline');
 const years = document.getElementById('years');
 const status = document.getElementById('status');
 const selected = control => Array.from(control.querySelectorAll('input:checked'), box => box.value);
 function selectedCases() {
-    return (schemes ? selected(schemes) : methods).flatMap(method =>
+    const chosen = (schemes ? selected(schemes) : methods).flatMap(method =>
         selected(components).map(code => ({method, code, key:method+'_'+code})));
+    if (baseline?.checked) chosen.unshift({method:'NOFIRO',code:'',key:'NOFIRO'});
+    return chosen;
 }
 const colors = ['#17638a','#ad1760','#14763f','#a85b15','#553c97','#008578','#805444','#393f56'];
 const dashes = ['solid','dash','dashdot','dot','longdash','longdashdot','12px,3px,2px,3px','3px,3px,9px,3px'];
@@ -211,8 +216,8 @@ function draw(section) {
     }
     const shownRules = new Set();
     cases.forEach(({method,code,key}) => {
-        const style = dashes[codes.indexOf(code)];
-        const width = methods.length === 1 ? 1.7 : method === 'PGFIRO' ? 3 : 1.3;
+        const style = key === 'NOFIRO' ? 'dot' : dashes[codes.indexOf(code)];
+        const width = key === 'NOFIRO' ? 2.5 : methods.length === 1 ? 1.7 : method === 'PGFIRO' ? 3 : 1.3;
         const systemRule = systemRules[key];
         const signature = JSON.stringify(systemRule);
         if (system && systemRule?.some(value => value !== null) && !shownRules.has(signature)) {
@@ -267,6 +272,7 @@ function redraw() {
     sections.forEach(draw);
 }
 schemes?.addEventListener('change',redraw);
+baseline?.addEventListener('change',redraw);
 components.addEventListener('change',redraw);
 years.addEventListener('change',redraw);
 sections.forEach(section => section.addEventListener('toggle', () => {
@@ -284,7 +290,7 @@ def write_page(path, title, methods, data, locations, provenance, missing, targe
     years = sorted({year for runs in data.values() for year in runs})
     shared_years = set.intersection(*(set(runs) for runs in data.values()))
     start_year = 2018 if 2018 in shared_years else max(shared_years, default=years[-1])
-    codes = list(dict.fromkeys(key.split("_")[1] for key in data))
+    codes = list(dict.fromkeys(key.split("_")[1] for key in data if key != NOFIRO))
     sections = "".join(
         f'<details class="reservoir" data-reservoir="{escape(location)}"'
         f'{" open" if location in (SYSTEM, locations[0]) else ""}>'
@@ -309,6 +315,10 @@ def write_page(path, title, methods, data, locations, provenance, missing, targe
             + checks(methods, methods) + '</div></fieldset>'
         )
         scheme_note = 'PGFIRO lines are thicker. OSFIRO lines are thinner. '
+    baseline_control = (
+        '<label><input id="baseline" type="checkbox" checked> NOFIRO baseline</label>'
+        if NOFIRO in data else '<p>NOFIRO baseline export unavailable.</p>'
+    )
     path.write_text(
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -325,8 +335,8 @@ def write_page(path, title, methods, data, locations, provenance, missing, targe
         '.reservoir{border-top:1px solid #dbe3ea;padding-top:.7rem}</style>'
         f'<nav>{links}</nav><h1>{title} · Storage and outflow</h1>'
         '<div class="selection-ribbon" role="region" aria-label="Hydrograph selections">'
-        + scheme_controls + '<fieldset><legend>FIRO components</legend><div id="components">'
-        + checks(codes, [codes[0]]) + '</div></fieldset>'
+        + scheme_controls + baseline_control + '<fieldset><legend>FIRO components</legend><div id="components">'
+        + checks(codes, codes[:1]) + '</div></fieldset>'
         '<details open><summary id="year-summary">Years</summary><div id="years">'
         + checks(years, [start_year]) + '</div></details>'
         '<p id="status" aria-live="polite"></p></div>'
@@ -384,11 +394,11 @@ def main():
     (args.output / "plotly.min.js").write_text(get_plotlyjs(), encoding="utf-8")
     all_data, all_provenance, all_missing, all_targets, all_system_rules = {}, {}, [], {}, {}
     all_locations = list(reservoirs)
-    for method in METHODS:
+    for method in (NOFIRO, *METHODS):
         data, provenance, missing, targets, system_rules = {}, {}, [], {}, {}
         locations = list(reservoirs)
-        for code in COMPONENTS:
-            case = f"{method}_{code}"
+        for code in (("",) if method == NOFIRO else COMPONENTS):
+            case = NOFIRO if method == NOFIRO else f"{method}_{code}"
             csv_path = args.watershed / "runs" / case / PERIOD / f"{case}-{PERIOD}.csv.gz"
             if csv_path.is_file():
                 years, rating, names, model = load_run(csv_path, case, reservoirs, elevations, fallback)
@@ -411,11 +421,22 @@ def main():
                     provenance[case] = f"{csv_path.relative_to(args.watershed)}. {rating} {curve_note}"
                     continue
             missing.append(case)
+        if method == NOFIRO:
+            all_data.update(data)
+            all_provenance.update(provenance)
+            all_system_rules.update(system_rules)
+            all_missing.extend(missing)
+            continue
         if not data:
             raise ValueError(f"No {method} exports with calendar-year data")
         path = args.output / f"{method}_hydrographs.html"
         provenance["FIRO design rule curve"] = str(rule_path)
-        write_page(path, method, [method], data, locations, provenance, missing, targets, display_rules, system_rules, elevation_scales)
+        baseline_data = {NOFIRO: all_data[NOFIRO]} if NOFIRO in all_data else {}
+        baseline_notes = {NOFIRO: all_provenance[NOFIRO]} if NOFIRO in all_provenance else {}
+        baseline_rules = {NOFIRO: all_system_rules[NOFIRO]} if NOFIRO in all_system_rules else {}
+        write_page(path, method, [method], {**baseline_data, **data}, locations,
+                   {**baseline_notes, **provenance}, missing, targets, display_rules,
+                   {**baseline_rules, **system_rules}, elevation_scales)
         print(path)
         all_data.update(data)
         all_provenance.update(provenance)
