@@ -33,3 +33,5 @@ python source/Post_Process_Metrics/rank_wat_storage.py ../shared/common_data/Dai
 ```
 
 Open `SalemFlow/index.html` after generating the table.
+
+Open `SalemFlow/system.html` to sort annual System changes across all alternatives.

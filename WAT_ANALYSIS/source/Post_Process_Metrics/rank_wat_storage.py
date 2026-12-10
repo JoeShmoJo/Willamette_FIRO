@@ -81,7 +81,7 @@ td.metric{white-space:nowrap;padding-left:12px;padding-right:12px}
 td.metric .percent{display:inline-block;min-width:4.5em;color:#425b70}
 td.system,thead .system{border-left:2px solid #ccd9df;border-right:2px solid #ccd9df}
 </style>
-<a href="../index.html">WAT analysis</a>
+<nav><a href="../index.html">WAT analysis</a> · <a href="system.html">Sortable system comparison</a></nav>
 <h1>Storage change by Salem flow rank</h1>
 <p>Years are ordered from lowest to highest cumulative Salem unregulated flow from February 1 through
 August 31. Flow volumes are in KAF. The two shorter periods show how much of that volume arrived before May.</p>
@@ -127,6 +127,25 @@ render();
 """, encoding="utf-8")
 
 
+def write_system_page(path, data):
+    system = data["locations"].index(SYSTEM)
+    system_data = {
+        "alternatives": data["alternatives"],
+        "dates": {
+            label: {
+                "years": values["years"],
+                "baseline": [row[system] for row in values["baseline"]],
+                "changes": {name: [row[system] for row in rows]
+                            for name, rows in values["changes"].items()},
+            }
+            for label, values in data["dates"].items()
+        },
+    }
+    payload = json.dumps(system_data, allow_nan=False).replace("<", "\\u003c")
+    template = Path(__file__).with_name("salem_system.html").read_text(encoding="utf-8")
+    path.write_text(template.replace("__SYSTEM_DATA__", payload), encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("flow_csv", type=Path, help="Daily Salem unregulated flow by calendar date")
@@ -140,7 +159,10 @@ def main():
     flows = rank_flow(args.flow_csv, args.date_column, args.salem_column, args.flow_units)
     data = comparison(args.inputs, flows)
     write_page(args.output, data)
+    system_page = args.output.with_name("system.html")
+    write_system_page(system_page, data)
     print(args.output)
+    print(system_page)
 
 
 if __name__ == "__main__":
