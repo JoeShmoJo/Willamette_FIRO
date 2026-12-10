@@ -15,6 +15,13 @@ from run import ROOT
 TEMPLATE = "FIRO_Test_FIROSpace"
 PERIOD = "POR_1935-2019"
 COMPONENTS = "ACEHIJK"
+BASELINE = "NOFIRO"
+BASELINE_CONFIG = (
+    'firoActive: false\n'
+    'firoPreRelease: false\n'
+    'minFlowConfigCSV: "scripts/externalRules/MinFlowConfig.csv"\n'
+    'withdrawalConfigCSV: "scripts/externalRules/WithdrawalConfig.csv"\n'
+).encode()
 MANAGER = re.compile(rb"(?ms)^ManagerBegin\r?\n.*?^ManagerEnd(?=\r?$)")
 FILES = (
     f"wat/alts/{TEMPLATE}.walt",
@@ -44,7 +51,7 @@ def read_curve(source, expected, names):
     return source.read_bytes()
 
 
-def prepare(root, study, curves, components):
+def prepare(root, study, curves, components, *, baseline=False):
     original = study.read_bytes()
     newline = b"\r\n" if b"\r\n" in original else b"\n"
     managers = [match[0] for match in MANAGER.finditer(original)]
@@ -64,23 +71,33 @@ def prepare(root, study, curves, components):
             raise ValueError(f"The study period differs from {PERIOD}: {required.decode()}")
     if not (root / "rss/ALL_D.ralt").is_file():
         raise FileNotFoundError("The study is missing rss/ALL_D.ralt.")
-    with (ROOT / "data/01_projects_physical.csv").open(encoding="utf-8-sig") as stream:
-        projects = list(csv.DictReader(stream))
-    names = [row["project_name"] for row in projects]
-    h_names = {row["project_name"] for row in projects if row["project_id"] in H_PROJECTS}
-    template_files = {relative: (root / relative).read_bytes() for relative in FILES}
     pending = {}
+    configurations = {}
+    if baseline:
+        for filename in ("MinFlowConfig.csv", "WithdrawalConfig.csv"):
+            path = root / "scripts/externalRules" / filename
+            if not path.is_file():
+                raise FileNotFoundError(path)
+        configurations[BASELINE] = BASELINE_CONFIG
+    else:
+        with (ROOT / "data/01_projects_physical.csv").open(encoding="utf-8-sig") as stream:
+            projects = list(csv.DictReader(stream))
+        names = [row["project_name"] for row in projects]
+        h_names = {row["project_name"] for row in projects if row["project_id"] in H_PROJECTS}
+        for code in components:
+            curve = f"FIRO_SPACEConfig_Progressive_{code}.csv"
+            pending[root / "scripts/externalRules" / curve] = read_curve(
+                curves / curve, h_names if code == "H" else set(names), names,
+            )
+            configurations[f"PGFIRO_{code}"] = (
+                f'firoActive: true\nfiroSpaceConfigCSV: "scripts/externalRules/{curve}"\n'.encode()
+            )
+
+    template_files = {relative: (root / relative).read_bytes() for relative in FILES}
     new_study = original
-    for code in components:
-        name = f"PGFIRO_{code}"
+    for name, config in configurations.items():
         simulation = f"{name}-{PERIOD}"
-        curve = f"FIRO_SPACEConfig_Progressive_{code}.csv"
-        pending[root / "scripts/externalRules" / curve] = read_curve(
-            curves / curve, h_names if code == "H" else set(names), names,
-        )
-        pending[root / "scripts/alt_config/WAT" / f"{name}.txt"] = (
-            f'firoActive: true\nfiroSpaceConfigCSV: "scripts/externalRules/{curve}"\n'.encode()
-        )
+        pending[root / "scripts/alt_config/WAT" / f"{name}.txt"] = config
 
         for relative, data in template_files.items():
             target = relative.replace(TEMPLATE, name)
@@ -128,9 +145,9 @@ def prepare(root, study, curves, components):
     return original, new_study, pending
 
 
-def install(root, curves, components=COMPONENTS):
+def install(root, curves, components=COMPONENTS, *, baseline=False):
     study = root / f"{root.name}.sty"
-    original, registration, pending = prepare(root, study, curves, components)
+    original, registration, pending = prepare(root, study, curves, components, baseline=baseline)
     additions = {}
     for path, content in pending.items():
         if not path.parent.is_dir():
@@ -172,8 +189,9 @@ def install(root, curves, components=COMPONENTS):
     if backup:
         print(f"Study backup: {backup}")
     print(f"Companion files created: {len(created)}")
-    for code in components:
-        print(f"WAT simulation: PGFIRO_{code}-{PERIOD} (ALL_D)")
+    cases = [BASELINE] if baseline else [f"PGFIRO_{code}" for code in components]
+    for name in cases:
+        print(f"WAT simulation: {name}-{PERIOD} (ALL_D)")
 
 
 def refresh_curves(root, curves, components=COMPONENTS):
@@ -228,8 +246,9 @@ def refresh_curves(root, curves, components=COMPONENTS):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("watershed", type=Path)
-    parser.add_argument("curves", type=Path)
+    parser.add_argument("curves", type=Path, nargs="?")
     single_case = parser.add_mutually_exclusive_group()
+    single_case.add_argument("--baseline", action="store_true", help="Install NOFIRO with BiOp and withdrawals")
     single_case.add_argument("--max-offset", dest="components", action="store_const", const="M",
                              help="Install only the PGFIRO_M benchmark")
     single_case.add_argument("--only-h", dest="components", action="store_const", const="H",
@@ -242,6 +261,13 @@ def main():
                              help="Back up and replace only the installed I curve")
     parser.set_defaults(components=COMPONENTS)
     args = parser.parse_args()
+    if args.baseline:
+        if args.curves:
+            parser.error("--baseline does not take a curves directory")
+        install(args.watershed.resolve(), None, baseline=True)
+        return
+    if args.curves is None:
+        parser.error("a curves directory is required unless using --baseline")
     if args.refresh_all_curves:
         refresh_curves(args.watershed.resolve(), args.curves.resolve(), COMPONENTS + "M")
     elif args.refresh_curves or args.refresh_i:
