@@ -19,3 +19,16 @@ this folder. To regenerate the pages from the archived data, run
 To add the NOFIRO results to an existing archive and refresh all pages, run
 `python source/Post_Process_Metrics/archive_wat_analysis.py WATERSHED --add-baseline`.
 The scripts use NumPy, pandas, and Plotly.
+
+## Storage change in Salem flow order
+
+From this folder, run the following with daily, calendar-dated Salem
+unregulated flow. Substitute the CSV's actual column names and units.
+The generated table compares each FIRO run with NOFIRO on May 31 and
+September 1, using the same storage-above-MinCon calculation as the box plots.
+
+```
+python source/Post_Process_Metrics/rank_wat_storage.py ../shared/common_data/Daily_Unreg.csv --date-column Date --salem-column Salem --flow-units cfs
+```
+
+Open `SalemFlow/index.html` after generating the table.
