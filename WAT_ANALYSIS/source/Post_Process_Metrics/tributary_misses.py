@@ -65,7 +65,7 @@ def evaluate(inputs, targets, minimum, salem):
             biop = minimum.reindex(keys).set_axis(days)
             combined_misses = below_target(flow, target)
             biop_misses = below_target(flow, biop)
-            categories = (combined_misses, combined_misses & ~biop_misses, biop_misses)
+            categories = (combined_misses, biop_misses)
             totals[year] = [
                 [int(misses.to_numpy().sum()), *map(int, misses.sum())]
                 for misses in categories

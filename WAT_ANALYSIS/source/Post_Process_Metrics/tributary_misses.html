@@ -23,12 +23,11 @@ td span{color:#425b70;margin-left:.25em}
 <nav><a href="../index.html">WAT analysis</a> · <a href="system.html">System storage</a> · <a href="index.html">Reservoir storage</a></nav>
 <h1>Conservation-season tributary target misses</h1>
 <p>February 1–December 1, inclusive. The System total adds missed days across tributaries.
-For example, 3 days at one tributary and 4 at another count as 7 System target-days, even when dates overlap. Each cell shows the following three day counts in order. FIRO columns also show
+For example, 3 days at one tributary and 4 at another count as 7 System target-days, even when dates overlap. Each cell shows the following two day counts in order. FIRO columns also show
 the percent change from NOFIRO in parentheses. A negative percentage means fewer missed days.
 A dash marks percent change when the NOFIRO count is zero. Click a heading to sort.</p>
 <ol>
   <li><strong>Combined missed</strong> — below the BiOp minimum plus withdrawal demand.</li>
-  <li><strong>BiOp met, combined missed</strong> — the BiOp minimum was met but the combined target was missed.</li>
   <li><strong>BiOp missed</strong> — below the BiOp minimum.</li>
 </ol>
 <details><summary>Targets and coverage</summary>
@@ -44,8 +43,7 @@ target day in any alternative are excluded across the table.</p>
 <p><label>Tributary target <select id="location"></select></label>
 <label>Alternatives <select id="scheme"><option value="">Both schemes</option><option>PGFIRO</option><option>OSFIRO</option></select></label></p>
 <p><label>Sort miss columns by <select id="metric">
-<option value="0">Combined missed</option><option value="1">BiOp met, combined missed</option>
-<option value="2">BiOp missed</option></select></label></p>
+<option value="0">Combined missed</option><option value="1">BiOp missed</option></select></label></p>
 <p id="count"></p>
 <div class="scroll" role="region" aria-label="Sortable missed tributary target days" tabindex="0">
 <table><thead></thead><tbody></tbody></table></div>
@@ -55,7 +53,7 @@ const {locations, cases, years, misses} = JSON.parse(document.getElementById('da
 const locationSelect = document.getElementById('location');
 const scheme = document.getElementById('scheme');
 const metric = document.getElementById('metric');
-const labels = ['Combined missed', 'BiOp met, combined missed', 'BiOp missed'];
+const labels = ['Combined missed', 'BiOp missed'];
 const head = document.querySelector('thead');
 const body = document.querySelector('tbody');
 const count = document.getElementById('count');
