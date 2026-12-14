@@ -50,6 +50,12 @@ CSV_Dict = {"Meet Full Demand": "FIRO_Base_NoMinFlowCuts_2015.gz",
             "Observed": "DET_OBS.csv"
             }
 
+colorDict = {"Meet Full Demand": "tab:blue",
+            "With Cuts": "tab:orange",
+#            "With FIRO": "FIRO_Test.gz",
+            "Observed": "tab:green"
+            }
+
 resvsToPlot = ["Detroit"]
 
 RULECURVE_CSV_FILE = SHARED_DATA / "common_data/Willamette_Rule_Curves.csv"
@@ -66,12 +72,13 @@ def plotElevsOnCartoon():
     #for resvName in ["Fern Ridge"]:
         fig, ax = cartoonWCD(resvName,
                              startDT=startDate,
-                             endDT=endDate)
+                             endDT=endDate,
+                             showSurcharge=False)
         for altName, dfResSim in dfResSimDict.items():
             startDt2000 = datetime.datetime(2000, dfResSim["Timestamp"].iloc[0].month, dfResSim["Timestamp"].iloc[0].day)
             xValues = pd.date_range(startDt2000, startDt2000+timedelta(days=len(dfResSim)-1))
-            ax.plot(xValues, elevToStor(dfResSim[f"{resvName}__Elev"], resvName), label=altName)
-        ax.legend()
+            ax.plot(xValues, elevToStor(dfResSim[f"{resvName}__Elev"], resvName), label=altName, color=colorDict[altName])
+        ax.legend(loc="upper left")
 
 def plotReleases():   
     for resvName in resvsToPlot:
@@ -119,4 +126,24 @@ plotReleases()
 
 #plotSalem()
 
-    
+#do a simple bar chart showing share the shortfall
+pct = 0.76
+df = pd.DataFrame({
+    'In-Stream Flow': [1200, 1200*pct],
+    'Consumptive Uses': [226, 226*pct],
+    }, index=['Meet Full Demand', 'With Cuts'])
+
+# Set stacked=True for stacked bars, or stacked=False for grouped bars
+ax = df.plot(kind='bar', stacked=True, figsize=(8, 5), rot=0)
+ax.set_ylabel("Detroit Release (cfs)")
+
+#Do a simple plot of Detroit 2026 releases vs biop
+df = pd.read_csv("Detroit_2026.csv", header=11, parse_dates=["Date"])
+fig, ax = plt.subplots()
+ax.plot(df["Date"], df["BiOp Min"], color="tab:green", ls='dashed', label="BiOp Minimum Flow")
+ax.plot(df["Date"], df["Release"], color="black", label="Observed release")
+ax.set_xlim([datetime.datetime(2026, 3, 1), datetime.datetime(2026, 10, 30)])
+ax.set_ylim([0,2000])
+ax = xAxisSeasonal(ax)
+ax.set_ylabel("Flow (cfs)")
+plt.title("Detroit 2026 releases")

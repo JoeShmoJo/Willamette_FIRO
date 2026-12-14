@@ -90,8 +90,11 @@ def yAxisStorAtKeyElevs(ax, resvName):
     keyElevColNames = ["TopOfDamElev", "MinElev","FullPoolElev","MinConElev","MaxConElev","MinPowerPool","InactivePool","IRRMElev","SpillwayCrest"]
     elevs = sorted(dfReservoirs.loc[dfReservoirs["ReservoirName"] == resvName, keyElevColNames].squeeze().dropna())
     stors = elevToStor(elevs, resvName)
+    #Round to nearest integer.
+    #stors = [round(s, 0) for s in stors]
     ax.yaxis.set_major_locator(FixedLocator(stors))
-    ax.yaxis.set_major_formatter(FormatStrFormatter('%d'))
+    #ax.yaxis.set_major_formatter(FormatStrFormatter('%d'))
+    ax.yaxis.set_major_formatter('{x:.0f}')
     #Add the elevations at right
     addSecondaryYLabelsElev(ax, resvName)
 
@@ -107,7 +110,7 @@ def addSecondaryYLabelsElev(ax, resvName):
     ax2.set_yticklabels(yRightLabels)
     ax2.set_ylabel("Elevation (ft, project datum)")
 
-def cartoonWCD(resvName, startDT=START_DT, endDT=END_DT):
+def cartoonWCD(resvName, startDT=START_DT, endDT=END_DT, showSurcharge=True):
     '''
     Creates a cartoon-ish version of the water control diagram
     with the pools shaded different colors
@@ -131,14 +134,15 @@ def cartoonWCD(resvName, startDT=START_DT, endDT=END_DT):
     topOfDamStor = elevToStor(resv_info_dict[resvName]["TopOfDamElev"], resvName)
     fullStor = elevToStor(resv_info_dict[resvName]["FullPoolElev"], resvName)
     #Surcharge pool
-    ax.axhspan(
-        fullStor, 
-        topOfDamStor, 
-        color='tab:brown',             # Selected soft color from the "Cool" palette
-        alpha=0.4,                   # Transparency so background grid is visible
-        zorder=1                     # Places the fill behind the boundary lines
-    )
-    ax.text(datetime.datetime(2001,1,1), (fullStor + topOfDamStor)/2, "Surcharge Pool", ha="center",va="center")
+    if showSurcharge:
+        ax.axhspan(
+            fullStor, 
+            topOfDamStor, 
+            color='tab:brown',             # Selected soft color from the "Cool" palette
+            alpha=0.4,                   # Transparency so background grid is visible
+            zorder=1                     # Places the fill behind the boundary lines
+        )
+        ax.text(datetime.datetime(2001,1,1), (fullStor + topOfDamStor)/2, "Surcharge Pool", ha="center",va="center")
     
     #Flood pool
     ax.fill_between(
@@ -243,7 +247,7 @@ def cartoonWCD(resvName, startDT=START_DT, endDT=END_DT):
     minPoolStor = elevToStor(minPoolElev, resvName)
     if not pd.isna(inactivePoolElev):
         minPoolStor = elevToStor(inactivePoolElev, resvName)
-        
+    
     ax.axhspan(
         lowStor, 
         minPoolStor, 
@@ -253,7 +257,10 @@ def cartoonWCD(resvName, startDT=START_DT, endDT=END_DT):
     )
     ax.text(datetime.datetime(2001,4,15), (lowStor + minPoolStor)/2, "Inactive Pool", ha="center", va="center")
     
-    ax.set_ylim([minPoolStor, topOfDamStor])
+    if showSurcharge:
+        ax.set_ylim([minPoolStor, topOfDamStor])
+    else:
+        ax.set_ylim([minPoolStor, fullStor])
     ax.grid(True, axis='x', alpha=0.5)
     yAxisStorAtKeyElevs(ax, resvName)
     plt.tight_layout()
@@ -278,3 +285,5 @@ if __name__ == "main" or __name__ == "__main__":
     #cartoonWCD("Detroit", endDT=datetime.datetime(2001,10,31))
     cartoonWCD("Hills Creek")
     cartoonWCD("Lookout Point")
+    cartoonWCD("Blue River")
+    cartoonWCD("Green Peter", showSurcharge=False)

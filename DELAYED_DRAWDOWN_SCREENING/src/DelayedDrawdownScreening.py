@@ -55,7 +55,7 @@ from WCD_Cartoon_Plots import cartoonWCD, elevToStor
 ##############################################################################
 #USER INPUTS
 
-resvsToPlot = ["Detroit", "Lookout Point", "Fall Creek", "Fern Ridge"]
+resvsToPlot = ["Detroit", "Lookout Point", "Fall Creek", "Fern Ridge", "Green Peter"]
 
 RULECURVE_CSV_FILE = SHARED_DATA / "common_data/Willamette_Rule_Curves.csv"
 #RESSIM_OUT_CSV = SHARED_DATA / "ressim_output/2026_10_26/ALL_D.csv.gz"
