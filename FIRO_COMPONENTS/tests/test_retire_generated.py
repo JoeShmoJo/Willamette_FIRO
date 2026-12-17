@@ -35,6 +35,18 @@ class RetirementTests(unittest.TestCase):
         self.assertEqual(result.rstrip(), self.keep.rstrip())
         self.assertTrue(self.config.exists())
 
+    def test_equivalent_format_and_changed_settings(self):
+        text = ('# Original WAT settings\n\n'
+                'firoSpaceConfigCSV: scripts/externalRules/FIRO_SPACEConfig_Progressive_C.csv\n'
+                'firoActive:   true  \n')
+        self.config.write_text(text, encoding="utf-8-sig")
+        self.assertEqual(wat.retire_generated(self.root, self.keep + self.old)[1], ["PGFIRO_C"])
+        for change in (text + "firoActive: true", text + "firoPreRelease: false",
+                       text.replace("_C.csv", "_A.csv"), text.replace("true", "false")):
+            self.config.write_text(change)
+            with self.assertRaises(ValueError):
+                wat.retire_generated(self.root, self.keep + self.old)
+
     def test_ambiguous_or_custom(self):
         for data in (self.old + self.old, self.old.split(b"ManagerEnd")[0] + b"ManagerEnd\r\n",
                      self.old + self.old.replace(wat.PERIOD.encode(), b"WY_2015").split(b"ManagerEnd\r\n", 1)[1]):
