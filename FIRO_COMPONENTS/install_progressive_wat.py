@@ -1,4 +1,4 @@
-"""Register NOFIRO, PGFIRO, SSFIRO and OSFIRO cases in a closed WAT study."""
+"""Register FXFIRO, SCFIRO, NOFIRO and historical cases in a closed WAT study."""
 
 import argparse
 import csv
@@ -15,6 +15,7 @@ from run import ROOT
 TEMPLATE = "FIRO_Test_FIROSpace"
 PERIOD = "POR_1935-2019"
 COMPONENTS = "ACEHIJK"
+CURRENT = {"FXFIRO": "Fixed", "SCFIRO": "Scaled"}
 STORAGE_SHARE_PREFIX = "SSFIRO"
 OPTIMIZED_SHARE_PREFIX = "OSFIRO"
 BASELINE = "NOFIRO"
@@ -88,7 +89,7 @@ def prepare(root, study, curves, components, prefix="PGFIRO", *, baseline=False)
         names = [row["project_name"] for row in projects]
         h_names = {row["project_name"] for row in projects if row["project_id"] in H_PROJECTS}
         for code in components:
-            family = {STORAGE_SHARE_PREFIX: "StorageShares", OPTIMIZED_SHARE_PREFIX: "OptimizedShares",
+            family = {**CURRENT, STORAGE_SHARE_PREFIX: "StorageShares", OPTIMIZED_SHARE_PREFIX: "OptimizedShares",
                       "PGFIRO": "Progressive"}[prefix]
             curve = f"FIRO_SPACEConfig_{family}_{code}.csv"
             pending[root / "scripts/externalRules" / curve] = read_curve(
@@ -254,6 +255,8 @@ def main():
     parser.add_argument("watershed", type=Path)
     parser.add_argument("curves", type=Path, nargs="?")
     single_case = parser.add_mutually_exclusive_group()
+    single_case.add_argument("--fixed", action="store_true", help="Install eight FXFIRO alternatives")
+    single_case.add_argument("--scaled", action="store_true", help="Install eight SCFIRO alternatives")
     single_case.add_argument("--baseline", action="store_true", help="Install NOFIRO with BiOp and withdrawals")
     single_case.add_argument("--max-offset", dest="components", action="store_const", const="M",
                              help="Install only the PGFIRO_M benchmark")
@@ -278,7 +281,10 @@ def main():
         return
     if args.curves is None:
         parser.error("a curves directory is required unless using --baseline")
-    if args.optimized_shares:
+    if args.fixed or args.scaled:
+        prefix = "FXFIRO" if args.fixed else "SCFIRO"
+        install(args.watershed.resolve(), args.curves.resolve(), COMPONENTS + "M", prefix)
+    elif args.optimized_shares:
         install(args.watershed.resolve(), args.curves.resolve(), COMPONENTS + "M", OPTIMIZED_SHARE_PREFIX)
     elif args.storage_shares:
         install(args.watershed.resolve(), args.curves.resolve(), COMPONENTS + "M", STORAGE_SHARE_PREFIX)

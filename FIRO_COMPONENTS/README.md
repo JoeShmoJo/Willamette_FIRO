@@ -8,7 +8,9 @@ see [How optimization works](HOW_OPTIMIZATION_WORKS.md).
 
 ## Final curves
 
-For the progressive WAT CSVs and plots, see the [output guide](outputs/README.md).
+For the current fixed (FXFIRO) and scaled (SCFIRO) alternatives, see the
+[output guide](outputs/README.md) and open `outputs/index.html` locally.
+PGFIRO, SSFIRO and OSFIRO are archived in `outputs/legacy/`.
 In the optional system-alternative workflow, each
 `alternative_XX_combined_curves.csv` contains the final capped combined curves
 for all reservoirs in that alternative, after reallocation. Before-reallocation

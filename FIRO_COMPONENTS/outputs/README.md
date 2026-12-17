@@ -1,19 +1,56 @@
-# FIRO outputs
+# FIRO design alternatives
 
-The progressive WAT workflow writes eight WAT CSVs and all review plots to
-`outputs/`. From the repository root, run:
+Open [index.html](index.html) locally. Each allocation percentage links to
+reservoir plots, a downstream constraint table and the WAT elevation CSV.
+Keep the fixed and scaled subfolders with the index for offline use.
+
+## How the allowances work
+
+Both sets reserve the joint seven-day evacuation limit of 57.72 KAF for
+Lookout Point and Hills Creek, split by conservation storage (11.12% each).
+The remaining nine reservoirs share the balance of Salem's 229.01 KAF
+in proportion to their conservation storage (15.95% each). This redistributes
+the approximately 16.90 KAF that the pair cannot use. Calculations use
+unrounded values from the current MAX_FIRO_SPACE inputs.
+
+- **FXFIRO** keeps these allowances for all eight components.
+- **SCFIRO** starts with the same allowances. For C, E, I, J and K, increase
+  the common percentage on a 0.01 percentage point grid, holding the pair
+  fixed and capping individual reservoirs at their physical limits. For each
+  reservoir select the largest storage-days curve within its allowance.
+  Stop before the first daily violation at any control point or the pair.
+  Whole-day shifts can prevent an exact match to Salem's limit.
+  A and M fill Salem at the initial rate. H only uses Lookout Point, Green
+  Peter and Detroit. Even their combined caps fall below Salem. The scaled
+  H rate shown is the last participating reservoir's cap (Green Peter).
+  H curves are fitted directly to their assigned allowances in both sets.
+
+[Allowances](allowances.csv) reports actual caps and achieved peaks by project.
+[Constraints](constraints.csv) reports maximum same-day sums of additional
+storage above the rule curve. [Comparison](comparison.csv) summarizes Salem
+utilization. These are unrouted design checks on a non-leap calendar. They
+do not establish simulated storage or operational evacuation performance.
+
+## Rebuild and install
+
+From the repository root with the FIRO Python dependencies installed, run
 
 ```sh
-python FIRO_COMPONENTS/compare_k_scaling.py --wat-csvs
-python FIRO_COMPONENTS/compare_k_scaling.py --wat-csvs --max-offset
-python FIRO_COMPONENTS/plot_lookout_point.py --review
+python FIRO_COMPONENTS/conservation_shares.py
+python -m unittest discover -s FIRO_COMPONENTS/tests -p test_conservation_shares.py
 ```
 
-Open `outputs/index.html` for the Lookout Point demo and
-the eight component pages. Keep the HTML files and `plotly.min.js` together.
+Close WAT and substitute the actual watershed directory for WATERSHED.
+The existing installer registers alternatives on ALL_D / POR_1935-2019.
+It preserves conflicting files and backs up the study before changing registrations.
 
-The optional system-alternative workflow (`run.py all`) regenerates combined
-storage curves under `final/` and its review and working tables under
-`diagnostics/`. Its before-reallocation curves go under `final/baseline/`.
-The optional fixed-allocation exporter writes under
-`diagnostics/legacy_fixed_allocation/`. These outputs are generated locally.
+```sh
+python FIRO_COMPONENTS/install_progressive_wat.py WATERSHED FIRO_COMPONENTS/outputs/fixed --fixed
+python FIRO_COMPONENTS/install_progressive_wat.py WATERSHED FIRO_COMPONENTS/outputs/scaled --scaled
+```
+
+Keep NOFIRO for baseline comparisons. These commands add new registrations
+and leave old study runs intact. Verify the selected curve paths in each
+compute report before comparison. Existing WAT_ANALYSIS reports describe
+historical runs only. Earlier design files are under legacy/. The archived
+SSFIRO H export was empty and should not be used as a corrected H design.

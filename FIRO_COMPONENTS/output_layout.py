@@ -4,7 +4,7 @@ import shutil
 
 ROOT = Path(__file__).resolve().parent
 DIAGNOSTICS = ROOT / 'outputs/diagnostics'
-PROGRESSIVE_OUTPUT = ROOT / 'outputs'
+PROGRESSIVE_OUTPUT = ROOT / 'outputs/legacy'
 MODEL = DIAGNOSTICS / 'scenarios/model'
 MODEL_EXPORTS = {
     '20_direct_control_point_assignments.csv',

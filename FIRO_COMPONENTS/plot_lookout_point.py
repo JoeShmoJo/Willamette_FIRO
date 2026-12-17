@@ -214,7 +214,7 @@ def write_alternative_review(output, projects, rules, ratings, colors, targets, 
             fig = build_figure(project, rules[key], ratings[key], colors, {code: table})
             inactive = "<p>FIRO is inactive at this reservoir for this alternative.</p>" if table[project.project_name].isna().all() else ""
             figures.append("<section>" + inactive + fig.to_html(
-                full_html=False, include_plotlyjs=False, config={"responsive": True, "displaylogo": False},
+                full_html=False, include_plotlyjs=False, div_id=f"{prefix}-{code}-{key}", config={"responsive": True, "displaylogo": False},
             ) + "</section>")
         write_page(
             output.with_name(f"{prefix}_{code}.html"), f"{prefix}_{code} · {COMPONENTS[code]}",

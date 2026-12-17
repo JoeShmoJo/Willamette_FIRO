@@ -20,15 +20,11 @@ The 2001 non-leap schedule is the repeating offline baseline. ResSim still
 gets the `ALL_D` rule curves from the study. Equivalence to the offline
 baseline and a WAT recompute with the latest CSVs remain unverified.
 
-Follow the [output guide](FIRO_COMPONENTS/outputs/README.md) to regenerate
-the eight WAT CSVs and review directly in `FIRO_COMPONENTS/outputs`. Open
-`index.html`. The Lookout Point demonstration uses storage only and has
-all eight component traces. The component pages show storage and elevation
-with axis titles that follow the selected tick spacing, plus the constraint
-and utilization table. All eight CSVs passed the offline reservoir and
-shared-limit checks. Keep the review HTML files and `plotly.min.js` together
-when sharing. See the [progressive workflow](FIRO_COMPONENTS/PROGRESSIVE_FIRO.md)
-for installation and refresh commands.
+Use the [output guide](FIRO_COMPONENTS/outputs/README.md) for the current
+FXFIRO and SCFIRO design sets. Open `FIRO_COMPONENTS/outputs/index.html`.
+The earlier PGFIRO, SSFIRO and OSFIRO curves are in `outputs/legacy/`.
+The archived WAT reports still describe PGFIRO, OSFIRO and NOFIRO.
+Keep those results separate from future runs of the new designs.
 
 ## Run the comparison
 
