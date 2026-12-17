@@ -180,7 +180,8 @@ def constraint_table(projects, rules, ratings, targets, groups):
     return f"<div class='table'><table><thead><tr><th>Metric</th>{header}</tr></thead><tbody>{body}</tbody></table></div>"
 
 
-def write_alternative_review(output, projects, rules, ratings, colors, targets, source_details, prefix="PGFIRO", demonstration=None):
+def write_alternative_review(output, projects, rules, ratings, colors, targets, source_details, prefix="PGFIRO",
+                             demonstration=None, summary=""):
     allocator = load_module("01_allocate_static_firo_space.py")
     limits, units, points, _, network = allocator.load_inputs()
     _, relationships = allocator.build_control_point_relationships(network, points, [])
@@ -234,7 +235,13 @@ def write_alternative_review(output, projects, rules, ratings, colors, targets, 
         f'<p><a href="{escape(demonstration.name)}">Lookout Point demonstration · all components</a></p>'
         if demonstration else ""
     )
-    write_page(output, "FIRO alternatives", demo_link + nav)
+    if output.resolve() == (PROGRESSIVE_OUTPUT / "index.html").resolve():
+        demo_link = (
+            '<nav><a href="optimized_shares/index.html">OSFIRO · Optimized shares</a>'
+            '<a href="storage_shares/index.html">SSFIRO · Storage shares</a></nav><h2>PGFIRO · Progressive allocation</h2>'
+            + demo_link
+        )
+    write_page(output, "FIRO alternatives", demo_link + nav + summary)
 
 
 def main():

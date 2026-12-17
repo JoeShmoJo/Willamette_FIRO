@@ -1,4 +1,4 @@
-"""Register progressive FIRO cases in a closed WAT study."""
+"""Register NOFIRO, PGFIRO, SSFIRO and OSFIRO cases in a closed WAT study."""
 
 import argparse
 import csv
@@ -15,6 +15,8 @@ from run import ROOT
 TEMPLATE = "FIRO_Test_FIROSpace"
 PERIOD = "POR_1935-2019"
 COMPONENTS = "ACEHIJK"
+STORAGE_SHARE_PREFIX = "SSFIRO"
+OPTIMIZED_SHARE_PREFIX = "OSFIRO"
 BASELINE = "NOFIRO"
 BASELINE_CONFIG = (
     'firoActive: false\n'
@@ -36,7 +38,7 @@ def field(block, key):
     return match[1] if match else b""
 
 
-def read_curve(source, expected, names):
+def read_curve(source, expected, names, allow_empty=False):
     with source.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
         rows = list(reader)
@@ -46,12 +48,13 @@ def read_curve(source, expected, names):
     if [(int(row["Month"]), int(row["Day"])) for row in rows] != [(day.month, day.day) for day in dates]:
         raise ValueError(f"Expected the complete non-leap calendar in {source}")
     active = {name for name in names if any(row[name] for row in rows)}
-    if active != expected:
+    valid = active == expected or (allow_empty and not active)
+    if not valid:
         raise ValueError(f"Unexpected active reservoirs in {source}: {sorted(active)}")
     return source.read_bytes()
 
 
-def prepare(root, study, curves, components, *, baseline=False):
+def prepare(root, study, curves, components, prefix="PGFIRO", *, baseline=False):
     original = study.read_bytes()
     newline = b"\r\n" if b"\r\n" in original else b"\n"
     managers = [match[0] for match in MANAGER.finditer(original)]
@@ -85,11 +88,14 @@ def prepare(root, study, curves, components, *, baseline=False):
         names = [row["project_name"] for row in projects]
         h_names = {row["project_name"] for row in projects if row["project_id"] in H_PROJECTS}
         for code in components:
-            curve = f"FIRO_SPACEConfig_Progressive_{code}.csv"
+            family = {STORAGE_SHARE_PREFIX: "StorageShares", OPTIMIZED_SHARE_PREFIX: "OptimizedShares",
+                      "PGFIRO": "Progressive"}[prefix]
+            curve = f"FIRO_SPACEConfig_{family}_{code}.csv"
             pending[root / "scripts/externalRules" / curve] = read_curve(
                 curves / curve, h_names if code == "H" else set(names), names,
+                allow_empty=prefix == STORAGE_SHARE_PREFIX and code == "H",
             )
-            configurations[f"PGFIRO_{code}"] = (
+            configurations[f"{prefix}_{code}"] = (
                 f'firoActive: true\nfiroSpaceConfigCSV: "scripts/externalRules/{curve}"\n'.encode()
             )
 
@@ -145,9 +151,9 @@ def prepare(root, study, curves, components, *, baseline=False):
     return original, new_study, pending
 
 
-def install(root, curves, components=COMPONENTS, *, baseline=False):
+def install(root, curves, components=COMPONENTS, prefix="PGFIRO", *, baseline=False):
     study = root / f"{root.name}.sty"
-    original, registration, pending = prepare(root, study, curves, components, baseline=baseline)
+    original, registration, pending = prepare(root, study, curves, components, prefix, baseline=baseline)
     additions = {}
     for path, content in pending.items():
         if not path.parent.is_dir():
@@ -189,7 +195,7 @@ def install(root, curves, components=COMPONENTS, *, baseline=False):
     if backup:
         print(f"Study backup: {backup}")
     print(f"Companion files created: {len(created)}")
-    cases = [BASELINE] if baseline else [f"PGFIRO_{code}" for code in components]
+    cases = [BASELINE] if baseline else [f"{prefix}_{code}" for code in components]
     for name in cases:
         print(f"WAT simulation: {name}-{PERIOD} (ALL_D)")
 
@@ -259,6 +265,10 @@ def main():
                              help="Back up and replace the installed A–K and M component CSVs")
     single_case.add_argument("--refresh-i", action="store_true",
                              help="Back up and replace only the installed I curve")
+    single_case.add_argument("--optimized-shares", action="store_true",
+                             help="Install all eight OSFIRO optimized storage-share cases")
+    single_case.add_argument("--storage-shares", action="store_true",
+                             help="Install all eight SSFIRO storage-share cases")
     parser.set_defaults(components=COMPONENTS)
     args = parser.parse_args()
     if args.baseline:
@@ -268,7 +278,13 @@ def main():
         return
     if args.curves is None:
         parser.error("a curves directory is required unless using --baseline")
-    if args.refresh_all_curves:
+    if args.optimized_shares:
+        install(args.watershed.resolve(), args.curves.resolve(), COMPONENTS + "M", OPTIMIZED_SHARE_PREFIX)
+    elif args.storage_shares:
+        install(args.watershed.resolve(), args.curves.resolve(), COMPONENTS + "M", STORAGE_SHARE_PREFIX)
+    elif args.refresh_all_curves:
+        refresh_curves(args.watershed.resolve(), args.curves.resolve(), COMPONENTS + "M")
+
         refresh_curves(args.watershed.resolve(), args.curves.resolve(), COMPONENTS + "M")
     elif args.refresh_curves or args.refresh_i:
         refresh_curves(args.watershed.resolve(), args.curves.resolve(), "I" if args.refresh_i else COMPONENTS)

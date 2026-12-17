@@ -117,7 +117,8 @@ def select_local_curve(builder, project, rule, rating, hours, code, samples):
     return best, best_budget, best_area
 
 
-def export_max_offset_curve(destination, projects, dates, offsets, builder, rules, ratings):
+def export_max_offset_curve(destination, projects, dates, offsets, builder, rules, ratings,
+                            filename="FIRO_SPACEConfig_Progressive_M.csv"):
     """Convert the solved midnight offsets to the WAT generic-year elevation CSV."""
     targets = pd.DataFrame(index=dates, columns=projects.project_name, dtype=float)
     for index, (project_id, project) in enumerate(projects.iterrows()):
@@ -147,7 +148,7 @@ def export_max_offset_curve(destination, projects, dates, offsets, builder, rule
         targets[project.project_name] = values
     targets.index = pd.MultiIndex.from_arrays([dates.month, dates.day], names=["Month", "Day"])
     destination.mkdir(parents=True, exist_ok=True)
-    targets.sort_index().to_csv(destination / "FIRO_SPACEConfig_Progressive_M.csv")
+    targets.sort_index().to_csv(destination / filename)
 
 
 def optimize(projects, units, relationships, builder, rules, ratings, code, increment, samples, destination):

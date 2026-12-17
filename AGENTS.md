@@ -26,3 +26,7 @@ entry points, validation, and remaining limits.
 - Use the existing CSV-based plot layout and metrics for POR comparisons. Keep
   POR plotting independent of DSS unless the user explicitly requests DSS work.
   Match the saved output to its own compute report before interpreting differences.
+
+- Default to merging completed, validated work into `main` in small increments.
+  Check the current remote tip and preserve existing work. If a merge risks
+  data loss or breakage, resolve the risk and verify the result before publishing.
