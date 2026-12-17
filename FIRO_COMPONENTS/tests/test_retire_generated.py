@@ -47,6 +47,18 @@ class RetirementTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 wat.retire_generated(self.root, self.keep + self.old)
 
+    def test_standard_withdrawal_only(self):
+        for family in ("Progressive", "OptimizedShares"):
+            original = ('firoActive: true\n'
+                        f'firoSpaceConfigCSV: "scripts/externalRules/FIRO_SPACEConfig_{family}_C.csv"\n')
+            line = 'withdrawalConfigCSV: "scripts/externalRules/WithdrawalConfig.csv"\n'
+            self.config.write_text(original + line)
+            wat.verify_generated_override(self.config, family, "C")
+            for invalid in (line + line, line.replace("Config.csv", "ConfigNone.csv")):
+                self.config.write_text(original + invalid)
+                with self.assertRaises(ValueError):
+                    wat.verify_generated_override(self.config, family, "C")
+
     def test_ambiguous_or_custom(self):
         for data in (self.old + self.old, self.old.split(b"ManagerEnd")[0] + b"ManagerEnd\r\n",
                      self.old + self.old.replace(wat.PERIOD.encode(), b"WY_2015").split(b"ManagerEnd\r\n", 1)[1]):

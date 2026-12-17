@@ -18,6 +18,7 @@ COMPONENTS = "ACEHIJK"
 CURRENT = {"FXFIRO": "Fixed", "SCFIRO": "Scaled"}
 STORAGE_SHARE_PREFIX = "SSFIRO"
 OPTIMIZED_SHARE_PREFIX = "OSFIRO"
+WITHDRAWAL = "scripts/externalRules/WithdrawalConfig.csv"
 BASELINE = "NOFIRO"
 BASELINE_CONFIG = (
     'firoActive: false\n'
@@ -89,6 +90,8 @@ def prepare(root, study, curves, components, prefix="PGFIRO", *, baseline=False,
             projects = list(csv.DictReader(stream))
         names = [row["project_name"] for row in projects]
         h_names = {row["project_name"] for row in projects if row["project_id"] in H_PROJECTS}
+        if prefix in CURRENT and not (root / WITHDRAWAL).is_file():
+            raise FileNotFoundError(root / WITHDRAWAL)
         for code in components:
             family = {**CURRENT, STORAGE_SHARE_PREFIX: "StorageShares", OPTIMIZED_SHARE_PREFIX: "OptimizedShares",
                       "PGFIRO": "Progressive"}[prefix]
@@ -100,6 +103,8 @@ def prepare(root, study, curves, components, prefix="PGFIRO", *, baseline=False,
             configurations[f"{prefix}_{code}"] = (
                 f'firoActive: true\nfiroSpaceConfigCSV: "scripts/externalRules/{curve}"\n'.encode()
             )
+            if prefix in CURRENT:
+                configurations[f"{prefix}_{code}"] += f'withdrawalConfigCSV: "{WITHDRAWAL}"\n'.encode()
 
     template_files = {relative: (root / relative).read_bytes() for relative in FILES}
     new_study = original
@@ -154,11 +159,14 @@ def prepare(root, study, curves, components, prefix="PGFIRO", *, baseline=False,
 
 
 def verify_generated_override(config, family, code):
-    """Accept formatting changes only. Reject duplicate or additional settings."""
+    """Recognize original generated cases and the standard withdrawal override."""
     expected = {
         "firoActive": "true",
         "firoSpaceConfigCSV": f"scripts/externalRules/FIRO_SPACEConfig_{family}_{code}.csv",
     }
+    required = set(expected)
+    if family in ("Progressive", "OptimizedShares"):
+        expected["withdrawalConfigCSV"] = WITHDRAWAL
     seen = set()
     problems = []
     for number, line in enumerate(config.read_text(encoding="utf-8-sig").splitlines(), 1):
@@ -174,11 +182,11 @@ def verify_generated_override(config, family, code):
         elif key not in expected:
             problems.append(f"additional {key}")
         elif value != expected[key] and not (
-            key == "firoSpaceConfigCSV" and value == f'"{expected[key]}"'
+            key.endswith("CSV") and value == f'"{expected[key]}"'
         ):
             problems.append(f"changed {key}")
         seen.add(key)
-    problems.extend(f"missing {key}" for key in sorted(expected.keys() - seen))
+    problems.extend(f"missing {key}" for key in sorted(required - seen))
     if problems:
         raise ValueError(f"Preserving {config.name}: {', '.join(problems)}")
 
