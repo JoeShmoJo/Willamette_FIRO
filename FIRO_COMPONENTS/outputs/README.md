@@ -54,3 +54,22 @@ and leave old study runs intact. Verify the selected curve paths in each
 compute report before comparison. Existing WAT_ANALYSIS reports describe
 historical runs only. Earlier design files are under legacy/. The archived
 SSFIRO H export was empty and should not be used as a corrected H design.
+
+## Switch a closed study to both current sets
+
+To retire earlier registrations while installing both sets, use this command
+instead of the two additive commands above. Substitute the study directory
+containing the matching .sty file. Omit `--preview` to apply the plan.
+
+```sh
+python FIRO_COMPONENTS/install_progressive_wat.py WATERSHED --replace-generated --preview
+```
+
+Only PGFIRO, SSFIRO and OSFIRO cases A, C, E, H, I, J, K and M with the
+expected POR_1935-2019 registration trio and standard curve override qualify.
+A partial registration, conflicting file, extra registered simulation for the
+same alternative or changed override stops the switch. The installer backs up
+the .sty beside the study before replacing it. To revert the registrations,
+close WAT and restore that backup to the original .sty path. Companion files
+and historical results stay on disk. Other registrations, including any
+existing NOFIRO baseline and template cases, are retained.
