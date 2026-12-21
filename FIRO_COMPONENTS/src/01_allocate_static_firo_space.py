@@ -50,7 +50,7 @@ Important limitations
 
 Inputs
 ------
-    data/01_projects_physical.csv
+    shared/common_data/01_projects_physical.csv
     data/02_decision_units.csv
     ../MAX_FIRO_SPACE/out/ControlPointsSpace.csv
     ../MAX_FIRO_SPACE/out/ReservoirEvacLimits.csv
@@ -91,7 +91,7 @@ OUTPUT_DIRECTORY = PROJECT_ROOT / "outputs" / "diagnostics"
 
 # Read canonical inputs directly from data/.
 PHYSICAL_PROJECTS_FILE = (
-    DATA_DIRECTORY / "01_projects_physical.csv"
+    PROJECT_ROOT.parent / "shared/common_data/01_projects_physical.csv"
 )
 
 DECISION_UNITS_FILE = (

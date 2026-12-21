@@ -7,7 +7,7 @@ system alternative.
 Inputs
 ------
 data/
-    01_projects_physical.csv
+    ../shared/common_data/01_projects_physical.csv
     ../shared/common_data/Willamette_Rule_Curves.csv
     ../shared/common_data/ElevStor.csv (normalized on load)
     12_alternative_component_selections.csv
@@ -55,7 +55,7 @@ DATA_DIRECTORY = PROJECT_ROOT / "data"
 OUTPUT_DIRECTORY = PROJECT_ROOT / "outputs" / "diagnostics"
 
 PHYSICAL_PROJECTS_FILE = (
-    DATA_DIRECTORY / "01_projects_physical.csv"
+    PROJECT_ROOT.parent / "shared/common_data/01_projects_physical.csv"
 )
 
 RULE_CURVES_FILE = (

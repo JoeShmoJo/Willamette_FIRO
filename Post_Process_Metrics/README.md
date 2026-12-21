@@ -19,12 +19,12 @@ alternative and a compute report within 120 seconds of each export.
 
 In each storage and outflow plot, select **Driest to wettest** to order
 years by the same February–August Salem volume as the tables. Switching
-order keeps the checked years. **Driest year** and **5 driest** replace
-the selection. Incomplete flow seasons remain selectable at the end.
+order keeps the checked years. **Clear all** deselects every year. Ranked labels show
+only the rank and year. Incomplete flow seasons remain selectable at the end.
 The plots use the archived Daily_Unreg.csv when available.
 
 Reference tables live in `shared/common_data` at the repository root.
-Project definitions come from `FIRO_COMPONENTS/data/01_projects_physical.csv`.
+Project definitions come from `shared/common_data/01_projects_physical.csv`.
 Keep run inputs, model metadata and local configuration with this analysis.
 
 The Salem tables rank complete years by February 1 through August 31
@@ -36,9 +36,6 @@ the magnitude of NOFIRO and multiplies by 100. Zero baselines show a dash.
 The tributary table counts target misses through
 December 1, so its complete years can differ. Review the settings audit
 before interpreting the changes.
-
-The earlier [WAT report](../WAT_ANALYSIS/index.html) retains its original
-inputs and source snapshot for historical comparisons.
 
 ## POR post-processing metrics
 

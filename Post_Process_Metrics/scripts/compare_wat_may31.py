@@ -274,7 +274,7 @@ def build(watershed, output, month_day=(5, 31), baseline=None):
     selected_day = date(2000, month, day)
     label = selected_day.strftime("%B %d").replace(" 0", " ")
     end_label = date.fromordinal(selected_day.toordinal() + 1).strftime("%B %d").replace(" 0", " ")
-    projects = pd.read_csv(REPO / "FIRO_COMPONENTS/data/01_projects_physical.csv")
+    projects = pd.read_csv(REPO / "shared/common_data/01_projects_physical.csv")
     reservoirs = list(projects.project_name)
     elevation_source, elevations = read_min_con(watershed, reservoirs)
     fallback = shared_min_con_ratings(elevations)

@@ -30,3 +30,7 @@ entry points, validation, and remaining limits.
 - Default to merging completed, validated work into `main` in small increments.
   Check the current remote tip and preserve existing work. If a merge risks
   data loss or breakage, resolve the risk and verify the result before publishing.
+
+- Keep common reference data in `shared/common_data`. Use existing shared sources
+  first and keep run-specific inputs with the analysis. Use Git history for
+  superseded WAT reports and maintain current metrics in `Post_Process_Metrics`.

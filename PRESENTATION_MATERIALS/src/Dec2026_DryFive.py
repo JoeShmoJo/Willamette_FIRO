@@ -41,7 +41,12 @@ from WCD_Cartoon_Plots import cartoonWCD, elevToStor
 ##############################################################################
 #USER INPUTS
 
-WAT_OUT_DIR = REPOSITORY_ROOT / "WAT_ANALYSIS/inputs/runs"
+# This historical figure uses OSFIRO and a fixed 37.2 KAF annotation.
+# Supply the original runs explicitly to avoid mislabeling current alternatives.
+import os
+if not os.getenv("OSFIRO_RUNS"):
+    raise SystemExit("Set OSFIRO_RUNS to the historical OSFIRO runs directory for this figure.")
+WAT_OUT_DIR = Path(os.environ["OSFIRO_RUNS"])
 
 CSV_Dict = {"No FIRO": "NOFIRO/POR_1935-2019/NOFIRO-POR_1935-2019.csv.gz",
             "A (Flat Winter Pool)": "OSFIRO_A/POR_1935-2019/OSFIRO_A-POR_1935-2019.csv.gz",

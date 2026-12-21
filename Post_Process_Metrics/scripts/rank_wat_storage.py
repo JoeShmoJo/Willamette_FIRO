@@ -35,7 +35,7 @@ def rank_flow(path, date_column, flow_column, units):
 
 
 def comparison(inputs, flows):
-    reservoirs = pd.read_csv(REPO / "FIRO_COMPONENTS/data/01_projects_physical.csv").project_name.tolist()
+    reservoirs = pd.read_csv(REPO / "shared/common_data/01_projects_physical.csv").project_name.tolist()
     _, elevations = read_min_con(inputs, reservoirs)
     ratings = shared_min_con_ratings(elevations)
     alternatives = [f"{method}_{code}" for method in METHODS for code in COMPONENTS]

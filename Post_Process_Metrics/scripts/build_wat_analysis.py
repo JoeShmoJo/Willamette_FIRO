@@ -1,4 +1,4 @@
-"""Generate a portable WAT_ANALYSIS folder from local WAT results."""
+"""Generate a portable WAT report from local WAT results."""
 
 from pathlib import Path
 import shutil

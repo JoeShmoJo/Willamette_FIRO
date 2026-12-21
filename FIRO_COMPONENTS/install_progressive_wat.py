@@ -86,7 +86,7 @@ def prepare(root, study, curves, components, prefix="PGFIRO", *, baseline=False,
                 raise FileNotFoundError(path)
         configurations[BASELINE] = BASELINE_CONFIG
     else:
-        with (ROOT / "data/01_projects_physical.csv").open(encoding="utf-8-sig") as stream:
+        with (ROOT.parent / "shared/common_data/01_projects_physical.csv").open(encoding="utf-8-sig") as stream:
             projects = list(csv.DictReader(stream))
         names = [row["project_name"] for row in projects]
         h_names = {row["project_name"] for row in projects if row["project_id"] in H_PROJECTS}
@@ -319,7 +319,7 @@ def apply_changes(study, original, registration, pending, preview=False):
 
 def refresh_curves(root, curves, components=COMPONENTS):
     """Replace only the selected installed CSVs and keep a recoverable backup."""
-    with (ROOT / "data/01_projects_physical.csv").open(encoding="utf-8-sig") as stream:
+    with (ROOT.parent / "shared/common_data/01_projects_physical.csv").open(encoding="utf-8-sig") as stream:
         projects = list(csv.DictReader(stream))
     names = [row["project_name"] for row in projects]
     h_names = {row["project_name"] for row in projects if row["project_id"] in H_PROJECTS}

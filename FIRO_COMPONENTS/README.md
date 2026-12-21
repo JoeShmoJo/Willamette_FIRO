@@ -98,7 +98,7 @@ consolidated inputs required to rebuild the review.
 | 15 (using 04, 07) | Two-case component detail and navigation | plotly_component_review/ |
 | 06 | Allocation/QA summary and review landing page | review/index.html and summary tables |
 
-Recurring rule curves and storage ratings come from `shared/common_data`.
+Physical project parameters, recurring rule curves and storage ratings come from `shared/common_data`.
 The component model uses the complete 2001 non-leap rule-curve schedule
 as its repeating baseline. See the [input guide](data/README.md) and
 [preparation records](provenance/README.md).

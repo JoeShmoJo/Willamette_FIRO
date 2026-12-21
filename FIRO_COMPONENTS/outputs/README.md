@@ -51,8 +51,7 @@ python FIRO_COMPONENTS/install_progressive_wat.py WATERSHED FIRO_COMPONENTS/outp
 
 Keep NOFIRO for baseline comparisons. These commands add new registrations
 and leave old study runs intact. Verify the selected curve paths in each
-compute report before comparison. Existing WAT_ANALYSIS reports describe
-historical runs only. Earlier design files are under legacy/. The archived
+compute report before comparison. Use Post_Process_Metrics for current reports. Earlier design files are under legacy/. The archived
 SSFIRO H export was empty and should not be used as a corrected H design.
 
 ## Switch a closed study to both current sets

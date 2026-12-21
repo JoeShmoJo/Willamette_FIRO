@@ -1,12 +1,12 @@
 # Active FIRO inputs
 
-This folder contains five local tables. Four are read by the model; the
+This folder contains four local tables. Three are read by the model alongside the shared physical project table. The
 alternative catalog is retained to describe the full set, including selections
 not active in the current phase.
 
 | File | Purpose | Used by |
 | --- | --- | --- |
-| 01_projects_physical.csv | Physical project parameters and seasonal dates | 01, 02 |
+| shared/common_data/01_projects_physical.csv | Physical project parameters and seasonal dates | 01, 02 |
 | 02_decision_units.csv | Allocation units, including the combined LOP/HCR unit | 01 |
 | 11_system_alternatives.csv | Alternative catalog | Reference for interpreting selections |
 | 12_alternative_component_selections.csv | Selected components for each alternative/project | 01, 02 |

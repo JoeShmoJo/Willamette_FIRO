@@ -285,9 +285,8 @@ function orderYears() {
     const dry = order.value === 'dry';
     (dry ? ranked.concat(unranked) : boxes).forEach((box,i) => {
         const label = box.parentElement;
-        const volume = salem[box.value];
-        const text = Number.isFinite(volume)
-            ? '#' + (i+1) + '  ' + box.value + ' · ' + volume.toLocaleString('en-US',{maximumFractionDigits:1})
+        const text = Number.isFinite(salem[box.value])
+            ? '#' + (i+1) + '  ' + box.value
             : box.value + ' · unranked';
         label.lastChild.textContent = ' ' + (dry ? text : box.value);
         years.appendChild(label);
@@ -296,15 +295,10 @@ function orderYears() {
     redraw();
 }
 order.addEventListener('change', orderYears);
-function selectDriest(count) {
-    if (count) order.value = 'dry';
-    const chosen = new Set(ranked.slice(0,count));
-    boxes.forEach(box => box.checked = chosen.has(box));
-    orderYears();
-}
-document.getElementById('dry-one').onclick = () => selectDriest(1);
-document.getElementById('dry-five').onclick = () => selectDriest(5);
-document.getElementById('clear-years').onclick = () => selectDriest(0);
+document.getElementById('clear-years').onclick = () => {
+    boxes.forEach(box => box.checked = false);
+    redraw();
+};
 sections.forEach(section => section.addEventListener('toggle', () => {
     if (section.open) requestAnimationFrame(() => draw(section));
 }));
@@ -372,8 +366,8 @@ def write_page(path, title, methods, data, locations, provenance, missing, targe
         '<details open><summary id="year-summary">Years</summary>'
         '<div class="year-tools"><label>Year order <select id="year-order">'
         '<option value="calendar">Calendar year</option><option value="dry">Driest to wettest</option>'
-        '</select></label><button id="dry-one">Driest year</button><button id="dry-five">5 driest</button>'
-        '<button id="clear-years">Clear years</button> Salem unregulated volume · Feb–Aug (KAF)</div>'
+        '</select></label>'
+        '<button id="clear-years">Clear all</button> Salem unregulated volume · Feb–Aug</div>'
         '<div id="years">'
         + checks(years, [start_year]) + '</div></details>'
         '<p id="status" aria-live="polite"></p></div>'
@@ -403,7 +397,7 @@ def main():
     if not flow.is_file():
         flow = REPO / "shared/common_data/Daily_Unreg.csv"
     salem = rank_flow(flow, "Date", "SLM_Unreg", "cfs")["Feb–Aug"].to_dict()
-    projects = pd.read_csv(REPO / "FIRO_COMPONENTS/data/01_projects_physical.csv")
+    projects = pd.read_csv(REPO / "shared/common_data/01_projects_physical.csv")
     reservoirs = list(projects.project_name)
     _, elevations = read_min_con(args.watershed, reservoirs)
     fallback = shared_min_con_ratings(elevations)
