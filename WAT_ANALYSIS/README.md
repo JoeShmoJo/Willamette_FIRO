@@ -1,5 +1,7 @@
 # WAT analysis
 
+For new FXFIRO and SCFIRO runs use [Post_Process_Metrics](../Post_Process_Metrics/README.md). The instructions below describe the historical standalone snapshot.
+
 Open `index.html` after the run results have been added. Copy the whole folder
 to use its relative links and interactive plots offline.
 

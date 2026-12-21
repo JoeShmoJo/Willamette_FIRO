@@ -34,7 +34,7 @@ class AnnualOverlayTests(unittest.TestCase):
         self.assertEqual(len(breaks), 1)
         self.assertTrue(np.isnan(values[breaks[0]]))
 
-    @patch('annual_overlays.firo_schedule')
+    @patch('recreation.firo_schedule')
     def test_disabled_case_has_no_target_line(self, schedule):
         target = pd.Series(100., index=CALENDAR)
         schedule.return_value = target, target.isna()

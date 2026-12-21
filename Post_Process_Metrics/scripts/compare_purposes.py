@@ -18,7 +18,7 @@ from water_supply import water_supply_panel
 from recreation import firo_schedule as recurring_schedule
 from recreation import run as run_recreation, season_dates, zone_membership
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 SITES = ('Albany', 'Salem')
 FLOOD_LEVELS = {
     'action_cfs': 'Days above action / bankfull flow',
@@ -313,12 +313,12 @@ def main():
                         help='Season used to find the shared storage zero. Defaults to the configured season.')
     parser.add_argument('--flood-thresholds', type=Path, default=ROOT/'data/flood_flow_thresholds.csv')
     parser.add_argument('--esa-minimums', type=Path,
-                        default=ROOT/'model_metadata/scripts/externalRules/MinFlowConfig.csv',
+                        default=ROOT/'data/model_metadata/scripts/externalRules/MinFlowConfig.csv',
                         help='Recurring tributary BiOp minimum-flow schedule (cfs).')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     local_mode = args.simulation_dss is not None
-    config_path = args.config or ROOT/'recreation_config.json'
+    config_path = args.config or ROOT/'data/recreation_config.json'
     base = config_path.resolve().parent
     config = json.loads(config_path.read_text())
     output = args.output or ROOT/'outputs'/('purpose_comparison_local' if local_mode else 'purpose_comparison')

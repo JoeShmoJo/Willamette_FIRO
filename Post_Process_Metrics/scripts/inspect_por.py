@@ -18,7 +18,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from pydsstools.heclib.dss import HecDss
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def read_series(fid, paths):
@@ -176,12 +176,12 @@ def main():
     parser.add_argument('--annual-overlays', action='store_true',
                         help='Also plot stacked annual elevation and flow traces with reference lines.')
     parser.add_argument('--firo-targets', type=Path,
-                        default=ROOT/'model_metadata/scripts/externalRules/FIRO_SPACEConfig.csv',
+                        default=ROOT/'data/model_metadata/scripts/externalRules/FIRO_SPACEConfig.csv',
                         help='Reference FIRO target schedule for the annual overlays.')
     parser.add_argument('--firo-marker', action='append', nargs=2, default=[], metavar=('CASE', 'JSON'),
                         help='Use a case-specific FIRO configuration marker and initialization receipts.')
     parser.add_argument('--project-data', type=Path,
-                        default=ROOT/'model_metadata/scripts/externalSVs/BasicProjectData.csv',
+                        default=ROOT/'data/model_metadata/scripts/externalSVs/BasicProjectData.csv',
                         help='BasicProjectData CSV with spillway crest elevations for the annual overlays.')
     args = parser.parse_args()
     cases = args.case or [('Baseline', str(ROOT/'data/Baseline.dss'), 'ALL_D-----0'),

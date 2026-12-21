@@ -14,7 +14,7 @@ import pandas as pd
 import annual_overlays as overlays
 from purpose_plots import location_plot
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 BANKFULL_METRIC = 'Days above bankfull flow'
 
 
@@ -518,12 +518,12 @@ def build(prior, output, target_directory=None, fits_files=None, *, stacked_url=
     labels = ('Baseline', 'Alternative')
     ramps = pd.read_csv(ROOT/'data/boat_ramp_elevations.csv')
     thresholds = pd.read_csv(ROOT/'data/flood_flow_thresholds.csv').query("location != 'Eugene'")
-    biop_schedule = pd.read_csv(ROOT/'model_metadata/scripts/externalRules/MinFlowConfig.csv',
+    biop_schedule = pd.read_csv(ROOT/'data/model_metadata/scripts/externalRules/MinFlowConfig.csv',
                                 comment='#').set_index(['Month', 'Day'])
     records, targets, metrics, routed, models = {}, {}, [], {}, {}
     control_point_flows, bankfull = {}, {}
     _, rule_curve = conservation_rule_curve(target_directory)
-    project_data = ROOT/'model_metadata/scripts/externalSVs/BasicProjectData.csv'
+    project_data = ROOT/'data/model_metadata/scripts/externalSVs/BasicProjectData.csv'
     with project_data.open(encoding='utf-8-sig') as stream:
         header = next(i for i, line in enumerate(stream) if line.startswith('Variable,'))
     projects = pd.read_csv(project_data, skiprows=header, encoding='utf-8-sig')
@@ -750,7 +750,7 @@ def conservation_rule_curve(target_directory):
 
 
 def write_csv_overlays(output, records, targets, baseline, target_directory=None, *, trial_controls=False):
-    project_data = ROOT/'model_metadata/scripts/externalSVs/BasicProjectData.csv'
+    project_data = ROOT/'data/model_metadata/scripts/externalSVs/BasicProjectData.csv'
     ramps = pd.read_csv(ROOT/'data/boat_ramp_elevations.csv')
     rule_path, rule_curve = conservation_rule_curve(target_directory)
     storage_axes = {name.casefold(): rating for name, rating in conservation_storage_ratings(baseline, rule_curve).items()}

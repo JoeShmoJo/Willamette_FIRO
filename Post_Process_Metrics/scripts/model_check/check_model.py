@@ -8,7 +8,7 @@ environment), after extract_dss.py has written an output folder:
     conda activate hydro39
     python model_check/check_model.py
 
-It checks the newest folder in model_check/output unless RUN_DIR says otherwise,
+It checks the newest folder in outputs/model_check unless RUN_DIR says otherwise,
 and writes into that folder:
     report.html               summary tables for every check, with links to plots
     <check>_summary.csv       one row per reservoir, diversion or rule
@@ -127,12 +127,12 @@ def _here():
 def findRunDir():
     if RUN_DIR:
         return RUN_DIR
-    runs = [d for d in glob.glob(os.path.join(_here(), "output", "*"))
+    runs = [d for d in glob.glob(os.path.join(_here(), "..", "..", "outputs", "model_check", "*"))
             if os.path.isfile(os.path.join(d, "run_info.json"))]
     if not runs:
         sys.exit("No output folder with run_info.json under %s. Run "
                  "extract_dss.py first, or set RUN_DIR."
-                 % os.path.join(_here(), "output"))
+                 % os.path.join(_here(), "..", "..", "outputs", "model_check"))
     return max(runs, key=os.path.getmtime)
 
 

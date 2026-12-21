@@ -1,4 +1,33 @@
-# POR post-processing metrics
+# Post-processing metrics
+
+## Fixed and scaled WAT analysis
+
+From the repository root run
+`python Post_Process_Metrics/scripts/process_fixed_scaled.py WATERSHED`.
+Use the watershed directory containing runs and scripts. Leave its exported
+CSV files and corresponding model report timestamps intact. The processor
+requires all 16 FXFIRO and SCFIRO exports and NOFIRO, with a matching
+alternative and a compute report within 120 seconds of each export.
+
+* `scripts/` contains the analysis code, tests and report templates.
+* `data/wat/<timestamp>/` captures exports, matched settings, curve inputs,
+  the watershed minimum flow and withdrawal schedules, and a copy of
+  `shared/common_data/Daily_Unreg.csv`. The schedules reflect the files
+  present at processing time. Check that they have not changed since compute.
+* `outputs/wat/<timestamp>/index.html` opens the offline report. Keep the
+  report subfolders together when sharing it. Each run gets a fresh directory.
+
+The Salem tables rank complete years by February 1 through August 31
+unregulated volume at Salem, driest first. The reservoir and system tables
+compare May 31 and September 1 storage against NOFIRO and include February–April
+and May–August volumes. The tributary table counts target misses through
+December 1, so its complete years can differ. Review the settings audit
+before interpreting the changes.
+
+The earlier [WAT report](../WAT_ANALYSIS/index.html) retains its original
+inputs and source snapshot for historical comparisons.
+
+## POR post-processing metrics
 
 This provides a data audit, daily duration plots, and a first-pass comparison
 across six purposes for the paired ResSim period-of-record snapshots. Ensemble
@@ -13,14 +42,14 @@ From the repository root:
 ```powershell
 cd 'C:\Projects\A_Recent_Projects\Willamette_FIRO_GIT'
 conda activate hydro13Nov2026
-python Post_Process_Metrics/inspect_por.py
+python Post_Process_Metrics/scripts/inspect_por.py
 ```
 
 To plot both cases from a local `simulation.dss`, pass its path:
 
 ```powershell
 $dss = 'C:\Projects\A_Recent_Projects\JYTHON\NWP_Willamette_Master_2026_11_17_ReloadFix\rss\DAY_POR_Baseline_Proxy\simulation.dss'
-python Post_Process_Metrics/inspect_por.py --simulation-dss $dss
+python Post_Process_Metrics/scripts/inspect_por.py --simulation-dss $dss
 if ($LASTEXITCODE -eq 0) {
     Invoke-Item Post_Process_Metrics/outputs/por_inventory/elevation_duration_plots.html
 }
@@ -60,7 +89,7 @@ the shared F part does not identify which operating alternative each represents.
 Additional or different cases can be selected without editing the script:
 
 ```powershell
-python Post_Process_Metrics/inspect_por.py --case Baseline Post_Process_Metrics/data/Baseline.dss ALL_D-----0 --case Alternative Post_Process_Metrics/data/Alternative.dss ALL_D-----0
+python Post_Process_Metrics/scripts/inspect_por.py --case Baseline Post_Process_Metrics/data/Baseline.dss ALL_D-----0 --case Alternative Post_Process_Metrics/data/Alternative.dss ALL_D-----0
 ```
 
 Outputs are ignored under `outputs/por_inventory/`:
@@ -99,7 +128,7 @@ model lookback; the audit retains them and makes no claim that they are study da
 For the local 1935–2019 simulation, select the shared DSS and requested years:
 
 ```powershell
-python Post_Process_Metrics/compare_purposes.py --simulation-dss $dss --first-year 1935 --last-year 2019
+python Post_Process_Metrics/scripts/compare_purposes.py --simulation-dss $dss --first-year 1935 --last-year 2019
 if ($LASTEXITCODE -eq 0) {
     Invoke-Item Post_Process_Metrics/outputs/purpose_comparison_local/index.html
 }
@@ -127,11 +156,11 @@ special-release counts require run-specific evidence. For those metrics, use
 To reproduce the bundled example with matching run evidence:
 
 ```powershell
-python Post_Process_Metrics/compare_purposes.py
+python Post_Process_Metrics/scripts/compare_purposes.py
 Invoke-Item Post_Process_Metrics/outputs/purpose_comparison/index.html
 ```
 
-The command uses the paired cases and years in `recreation_config.json`.
+The command uses the paired cases and years in `data/recreation_config.json`.
 Non-recreation metrics use complete paired water years 1991–2000 (October 1,
 1990 through September 30, 2000), excluding the two leading audit days.
 Recreation uses the configured season within each calendar year. All changes
@@ -219,9 +248,9 @@ observed storage level. Approved usable-storage bounds are a separate input.
 
 ## Optional model metadata
 
-Run `copy_model_metadata.ps1` in PowerShell. It copies configuration TXT/CSV
+Run `scripts/copy_model_metadata.ps1` in PowerShell. It copies configuration TXT/CSV
 files and rule-stack JSON reports from the supplied local watershed into
-`model_metadata/`, preserving paths and recording SHA256 hashes. It does not copy
+`data/model_metadata/`, preserving paths and recording SHA256 hashes. It does not copy
 DSS files or overwrite differing metadata. Review the copied alternative configs
 for references to files outside the standard folders; those may need another copy.
 
@@ -240,7 +269,7 @@ using its documented year-type selection.
 
 ## Boat ramp inputs
 
-`python Post_Process_Metrics/convert_boat_ramps.py` converts the supplied
+`python Post_Process_Metrics/scripts/convert_boat_ramps.py` converts the supplied
 `data/Boat_Ramp_Elevations.xlsx` to `data/boat_ramp_elevations.csv`: one row per
 ramp, with basin, normalized reservoir name, ramp name, elevation in feet, and
 source sheet/row. It preserves all 36 ramps at 12 reservoirs, including separate
@@ -267,7 +296,7 @@ not zero; incomplete seasons are excluded from percentile and box-plot results.
 System totals sum all ramps within each season before calculating percentiles.
 
 The supplied target spreadsheet does not establish FIRO activation. The default
-`recreation_config.json` links each case to its run marker, resolved configuration,
+`data/recreation_config.json` links each case to its run marker, resolved configuration,
 initialization receipts and model report. Receipts must match the selected POR F
 part, configuration ID and resolved hash. The actual target table is resolved from
 that configuration and its recorded checksum is verified. Git's normalization of
@@ -290,7 +319,7 @@ collects markers and their referenced JSON/CSV artifacts for the two POR runs,
 preserving model-relative paths and refusing to overwrite differing copies.
 Confirm artifacts correspond to the supplied DSS snapshots before adoption.
 
-Run `python Post_Process_Metrics/recreation.py` from the repository root.
+Run `python Post_Process_Metrics/scripts/recreation.py` from the repository root.
 The default season is February 1 through December 1 inclusive for 1991–2000.
 Set `season` in the configuration to change the dates. Outputs include daily availability, ramp and
 reservoir/system seasonal totals, paired changes, seasonal percentiles and box
@@ -305,4 +334,4 @@ results. Earlier provisional results are marked `UNVERIFIED_FIRO` and must not b
 used as study results.
 
 Run the study-rule tests with
-`python -m unittest discover -s Post_Process_Metrics -p test_recreation.py -v`.
+`python -m unittest discover -s Post_Process_Metrics/scripts -p test_recreation.py -v`.

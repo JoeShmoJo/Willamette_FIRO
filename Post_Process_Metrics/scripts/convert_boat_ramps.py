@@ -8,7 +8,7 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 RESERVOIRS = {
     'Hills Creek', 'Lookout Point', 'Dexter', 'Fall Creek', 'Fern Ridge',
     'Cougar', 'Blue River', 'Dorena', 'Cottage Grove', 'Green Peter', 'Foster', 'Detroit',

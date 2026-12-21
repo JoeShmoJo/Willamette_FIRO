@@ -28,7 +28,7 @@ Keep those results separate from future runs of the new designs.
 
 ## Run the comparison
 
-Use [compare_por_trials.py](Post_Process_Metrics/compare_por_trials.py) with the
+Use [compare_por_trials.py](Post_Process_Metrics/scripts/compare_por_trials.py) with the
 simulation folder and `--targets` pointing to the watershed's
 `scripts/externalSVs` folder. On Windows, work from
 `C:\Projects\A_Recent_Projects\JYTHON` and use
@@ -94,7 +94,7 @@ Flood exceedance count axes start at zero.
   matching tables. The input-mapping comparison follows saved ResSim links
   and reads mapping references, which can change after compute. The
   `--baseline-fits` and `--alternative-fits` options on
-  [run_csv_por_plots.py](Post_Process_Metrics/run_csv_por_plots.py) can identify
+  [run_csv_por_plots.py](Post_Process_Metrics/scripts/run_csv_por_plots.py) can identify
   exact saved mapping files for an individual comparison.
 - Earlier DSS-based commands remain available for existing callers. The new
   CSV entry point is the one to use for this workflow.

@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $Repo
 $Model = (Resolve-Path -LiteralPath $Model).Path.TrimEnd('\')
-$Destination = Join-Path $Repo 'POST_PROCESS_METRICS\model_metadata'
+$Destination = Join-Path $Repo 'POST_PROCESS_METRICS\data\model_metadata'
 $Files = @()
 foreach ($Run in @('Day_Baseline_Proxy', 'Day_Alternative_Proxy')) {
     $Folder = Join-Path $Model "rss\$Run"

@@ -13,7 +13,7 @@ not inside ResSim. Paste the path to simulation.dss into DSS_PATH below, then:
 A path given on the command line overrides DSS_PATH:
     python model_check/catalog_dss.py "C:/path/to/simulation.dss"
 
-Writes model_check/output/<simulation>_catalog.csv, with columns:
+Writes outputs/model_check/<simulation>_catalog.csv, with columns:
     A, B, C, E, F        the pathname parts, D left out
     n_blocks             how many date blocks the series has
     first_D, last_D      first and last D part, sorted as text, not by date
@@ -95,7 +95,7 @@ def main(dssPath=None):
 
     series = catalogSeries(pathnames)
     here = globals().get("__file__")
-    outRoot = os.path.join(os.path.dirname(os.path.abspath(here)) if here else os.getcwd(), "output")
+    outRoot = os.path.join(os.path.dirname(os.path.abspath(here)) if here else os.getcwd(), "..", "..", "outputs", "model_check")
     if not os.path.isdir(outRoot):
         os.makedirs(outRoot)
     simulation = os.path.basename(os.path.dirname(os.path.abspath(dssPath)))

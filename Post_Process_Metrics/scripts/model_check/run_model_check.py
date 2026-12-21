@@ -42,11 +42,11 @@ def isTrue(value):
 
 def latestRun(simulation, alternative):
     """The newest extract of this simulation and alternative in output/."""
-    runs = [d for d in glob.glob(os.path.join(HERE, "output", "%s_%s_*" % (simulation, alternative)))
+    runs = [d for d in glob.glob(os.path.join(HERE, "..", "..", "outputs", "model_check", "%s_%s_*" % (simulation, alternative)))
             if os.path.isfile(os.path.join(d, "run_info.json"))]
     if not runs:
         sys.exit("No extract of %s / %s in %s. Set run_extract: true."
-                 % (simulation, alternative, os.path.join(HERE, "output")))
+                 % (simulation, alternative, os.path.join(HERE, "..", "..", "outputs", "model_check")))
     return max(runs, key=os.path.getmtime)
 
 

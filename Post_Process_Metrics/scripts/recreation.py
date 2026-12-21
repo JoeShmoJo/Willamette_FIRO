@@ -15,7 +15,7 @@ from pydsstools.heclib.dss import HecDss
 from inspect_por import read_series
 from run_evidence import read_run_evidence
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def season_dates(year, season):
@@ -188,7 +188,7 @@ def seasonal_rollups(daily):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--config', type=Path, default=ROOT/'recreation_config.json')
+    parser.add_argument('--config', type=Path, default=ROOT/'data/recreation_config.json')
     parser.add_argument('--output', type=Path, default=ROOT/'outputs/recreation')
     args = parser.parse_args()
     run(args.config, args.output)

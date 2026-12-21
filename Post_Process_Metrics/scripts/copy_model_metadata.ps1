@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $Repo
 # Use the spelling currently tracked in Git, including on case-sensitive machines.
-$Destination = Join-Path $Repo 'Post_Process_Metrics\model_metadata'
+$Destination = Join-Path $Repo 'Post_Process_Metrics\data\model_metadata'
 $Manifest = @()
 $Sources = @()
 foreach ($Folder in @('scripts\alt_config', 'scripts\externalRules', 'scripts\externalSVs')) {

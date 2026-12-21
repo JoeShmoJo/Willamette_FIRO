@@ -100,7 +100,7 @@ The `scripts/` files come from the local watershed containing this checker, or a
 
 ## What you get
 
-`extract_dss.py` writes `output/<simulation>_<alternative>_<date>/`:
+`extract_dss.py` writes `../../outputs/model_check/<simulation>_<alternative>_<date>/`:
 
 | File | Contents |
 |---|---|

@@ -2,11 +2,11 @@
   "season": {"type": "fixed", "start": "02-01", "end": "12-01"},
   "first_year": 1991,
   "last_year": 2000,
-  "ramps": "data/boat_ramp_elevations.csv",
+  "ramps": "boat_ramp_elevations.csv",
   "cases": [
     {
       "name": "Baseline",
-      "dss": "data/Baseline.dss",
+      "dss": "Baseline.dss",
       "f_part": "ALL_D-----0",
       "firo_activation_csv": null,
       "run_marker": "model_metadata/rss/Day_Baseline_Proxy/standalone-baseline-config-active.json",
@@ -15,7 +15,7 @@
     },
     {
       "name": "Alternative",
-      "dss": "data/Alternative.dss",
+      "dss": "Alternative.dss",
       "f_part": "ALL_D-----0",
       "firo_activation_csv": null,
       "run_marker": "model_metadata/rss/Day_Alternative_Proxy/standalone-baseline-config-active.json",

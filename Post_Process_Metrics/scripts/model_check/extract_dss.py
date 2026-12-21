@@ -11,7 +11,7 @@ below, then:
 
 A path given on the command line overrides DSS_PATH.
 
-Output goes to model_check/output/<simulation>_<alternative>_<date>/, e.g.
+Output goes to outputs/model_check/<simulation>_<alternative>_<date>/, e.g.
 output/Script_Cleanup_Test_Temp1Day_2026-09-25/. For each group it writes:
     <group>.csv          Date, then one column per series, named "<B> <C>"
     <group>_series.csv   one row per column: its full pathname and units
@@ -53,7 +53,7 @@ F_PART = ""
 # Check the first row against ResSim after changing this.
 DAILY_AS_DATE = True
 
-# Where the output folders go. Blank means model_check/output next to this
+# Where the output folders go. Blank means outputs/model_check next to this
 # script (or the current folder, when run somewhere that cannot tell).
 OUTPUT_ROOT = r""
 
@@ -177,8 +177,8 @@ def _outputRoot():
         return OUTPUT_ROOT
     here = globals().get("__file__")
     if here:
-        return os.path.join(os.path.dirname(os.path.abspath(here)), "output")
-    return os.path.join(os.getcwd(), "output")
+        return os.path.join(os.path.dirname(os.path.abspath(here)), "..", "..", "outputs", "model_check")
+    return os.path.join(os.getcwd(), "..", "..", "outputs", "model_check")
 
 
 def alternativeName(fPart):
