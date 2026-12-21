@@ -1,6 +1,7 @@
-"""Compare conservation storage and model settings in PGFIRO and OSFIRO WAT exports."""
+"""Compare conservation storage and model settings in paired WAT exports."""
 
 import argparse
+import os
 from datetime import date
 from html import escape
 import json
@@ -15,7 +16,10 @@ from plotly.subplots import make_subplots
 from run_csv_por_plots import conservation_storage_ratings
 
 REPO = Path(__file__).resolve().parents[1]
-METHODS = ("PGFIRO", "OSFIRO")
+FIXED_SCALED = os.environ.get("WAT_ALLOCATION_SET") == "fixed-scaled"
+FAMILIES = ({"FXFIRO": "Fixed", "SCFIRO": "Scaled"} if FIXED_SCALED else
+            {"PGFIRO": "Progressive", "OSFIRO": "OptimizedShares"})
+METHODS = tuple(FAMILIES)
 NOFIRO = "NOFIRO"
 COMPONENTS = "ACEHIJKM"
 PERIOD = "POR_1935-2019"
@@ -174,7 +178,7 @@ def write_settings(output, models, baseline):
             operation = operation_settings(model)
             if operation:
                 operations[case] = operation
-            family = "Progressive" if method == "PGFIRO" else "OptimizedShares"
+            family = FAMILIES[method]
             curve = f"scripts/externalRules/FIRO_SPACEConfig_{family}_{code}.csv"
             differing = [key for key, value in expected.items() if config.get(key) != value]
             if config.get("firoSpaceConfigCSV") != curve:
@@ -243,7 +247,7 @@ def write_settings(output, models, baseline):
         '<style>body{font:15px system-ui;margin:24px;color:#233849}table{border-collapse:collapse}'
         'td,th{padding:6px;border-bottom:1px solid #dbe3ea;overflow-wrap:anywhere;max-width:620px}'
         'th{text-align:left}pre{white-space:pre-wrap}</style>'
-        '<nav><a href="../index.html">WAT analysis</a> · <a href="PGFIRO.html">PGFIRO</a> · <a href="OSFIRO.html">OSFIRO</a></nav>'
+        f'<nav><a href="../index.html">WAT analysis</a> · <a href="{METHODS[0]}.html">{METHODS[0]}</a> · <a href="{METHODS[1]}.html">{METHODS[1]}</a></nav>'
         '<h1>WAT model settings audit</h1>' + heading
         + '<h2>Expected FIRO, PFO, BiOp and withdrawal settings</h2>' + checks_html
         + '<h2>Common recorded settings</h2>' + group_table(common)

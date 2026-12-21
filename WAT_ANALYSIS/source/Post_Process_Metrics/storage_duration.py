@@ -3,6 +3,8 @@
 from html import escape
 import json
 
+from compare_wat_may31 import METHODS
+
 
 def write_duration_page(output, samples_by_date):
     first_day = next(iter(samples_by_date.values()))
@@ -15,7 +17,7 @@ def write_duration_page(output, samples_by_date):
         for day, samples in samples_by_date.items()
     }
     cases = list(dict.fromkeys(case for samples in curves.values() for case in samples))
-    defaults = {"NOFIRO", "PGFIRO_A", "OSFIRO_A"}.intersection(cases) or {cases[0]}
+    defaults = {"NOFIRO", *(f"{method}_A" for method in METHODS)}.intersection(cases) or {cases[0]}
     controls = " ".join(
         f'<label><input type="checkbox" value="{escape(case)}"'
         f'{" checked" if case in defaults else ""}> {escape(case)}</label>' for case in cases
@@ -69,7 +71,7 @@ function draw(section, index) {{
     const storage = [values[0], ...values];
     return {{type:'scatter', mode:'lines', name:caseName, x:percent, y:storage,
       line:{{shape:'linear', color:baseline ? '#292929' : colors[component],
-        dash:baseline ? 'dot' : caseName.startsWith('OSFIRO') ? 'dash' : 'solid', width:2}},
+        dash:baseline ? 'dot' : caseName.startsWith('{METHODS[1]}') ? 'dash' : 'solid', width:2}},
       hovertemplate:'Exceedance rank %{{x:.1f}}%<br>%{{y:.2f}} KAF<extra>%{{fullData.name}}</extra>'}};
   }});
   Plotly.react(section.querySelector('.plot'), traces, {{

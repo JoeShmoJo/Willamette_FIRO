@@ -12,7 +12,19 @@ to use its relative links and interactive plots offline.
   operation records where available, and the watershed curve inputs used by
   the plots. DSS files are not included.
 
-To create the archive and reports from a completed Windows watershed, run
+## Fixed and scaled runs
+
+Copy the source folder into a fresh report directory, then run
+`python source/Post_Process_Metrics/process_fixed_scaled.py WATERSHED` there.
+This requires all eight components per family (FXFIRO and SCFIRO), NOFIRO,
+and matching compute reports within 120 seconds of each export. Open
+`index.html` beside the source folder and review the settings audit.
+For subsequent rebuilds or additional metrics on this archive, set
+`$env:WAT_ALLOCATION_SET = 'fixed-scaled'` in that PowerShell session first.
+
+## Historical PGFIRO and OSFIRO runs
+
+With WAT_ALLOCATION_SET unset, to create the archive and reports, run
 `python source/Post_Process_Metrics/archive_wat_analysis.py WATERSHED` from
 this folder. To regenerate the pages from the archived data, run
 `python source/Post_Process_Metrics/build_wat_analysis.py inputs --output .`.

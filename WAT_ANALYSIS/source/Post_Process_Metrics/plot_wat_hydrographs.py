@@ -12,7 +12,7 @@ from plotly.offline import get_plotlyjs
 from run_csv_por_plots import captured_firo_target, conservation_storage_ratings
 
 from compare_wat_may31 import (
-    COMPONENTS, METHODS, NOFIRO, PERIOD, REPO, SYSTEM, min_con_thresholds,
+    FAMILIES, COMPONENTS, METHODS, NOFIRO, PERIOD, REPO, SYSTEM, min_con_thresholds,
     read_min_con, shared_min_con_ratings,
 )
 
@@ -58,7 +58,7 @@ def target_curve(watershed, case, model, reservoirs, calendar):
         return {}, "FIRO inactive in the compute report."
     relative = config.get("firoSpaceConfigCSV")
     method, code = case.split("_")
-    family = "Progressive" if method == "PGFIRO" else "OptimizedShares"
+    family = FAMILIES[method]
     relative = relative or f"scripts/externalRules/FIRO_SPACEConfig_{family}_{code}.csv"
     resolved = (compute.get("baseline_configuration") or {}).get("resolved") or {}
     embedded_path = (resolved.get("table_paths") or {}).get("firoSpaceConfigCSV")
@@ -217,7 +217,7 @@ function draw(section) {
     const shownRules = new Set();
     cases.forEach(({method,code,key}) => {
         const style = key === 'NOFIRO' ? 'dot' : dashes[codes.indexOf(code)];
-        const width = key === 'NOFIRO' ? 2.5 : methods.length === 1 ? 1.7 : method === 'PGFIRO' ? 3 : 1.3;
+        const width = key === 'NOFIRO' ? 2.5 : methods.length === 1 ? 1.7 : method === methods[0] ? 3 : 1.3;
         const systemRule = systemRules[key];
         const signature = JSON.stringify(systemRule);
         if (system && systemRule?.some(value => value !== null) && !shownRules.has(signature)) {
@@ -229,7 +229,7 @@ function draw(section) {
         const target = targets[key]?.[reservoir];
         if (target?.some(value => value !== null)) {
             traces.push({x:calendar(2000).x,y:target,type:'scatter',mode:'lines',
-                name:key+' FIRO target',line:{color:method==='PGFIRO'?'#444b55':'#7c8490',dash:style,width:width+0.5},
+                name:key+' FIRO target',line:{color:method===methods[0]?'#444b55':'#7c8490',dash:style,width:width+0.5},
                 hovertemplate:'%{x|%b %d}: %{y:,.2f} '+units+'<extra>%{fullData.name}</extra>'});
         }
         activeYears.forEach((year,index) => {
@@ -314,7 +314,7 @@ def write_page(path, title, methods, data, locations, provenance, missing, targe
             '<fieldset><legend>Allocation schemes</legend><div id="schemes">'
             + checks(methods, methods) + '</div></fieldset>'
         )
-        scheme_note = 'PGFIRO lines are thicker. OSFIRO lines are thinner. '
+        scheme_note = f'{METHODS[0]} lines are thicker. {METHODS[1]} lines are thinner. '
     baseline_control = (
         '<label><input id="baseline" type="checkbox" checked> NOFIRO baseline</label>'
         if NOFIRO in data else '<p>NOFIRO baseline export unavailable.</p>'
@@ -445,7 +445,7 @@ def main():
         all_system_rules.update(system_rules)
         all_locations.extend(name for name in locations if name not in all_locations)
     path = args.output / "Comparison_hydrographs.html"
-    write_page(path, "PGFIRO and OSFIRO", METHODS, all_data, all_locations, all_provenance,
+    write_page(path, " and ".join(METHODS), METHODS, all_data, all_locations, all_provenance,
                all_missing, all_targets, display_rules, all_system_rules, elevation_scales)
     print(path)
 

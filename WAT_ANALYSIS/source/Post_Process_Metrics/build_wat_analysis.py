@@ -7,22 +7,22 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from compare_wat_may31 import build as build_storage
+from compare_wat_may31 import METHODS, FIXED_SCALED, build as build_storage
 
 from storage_duration import write_duration_page
 
 REPORTS = (
     ("Daily operations", (
         ("Compare storage and outflow", "Hydrographs/Comparison_hydrographs.html"),
-        ("PGFIRO hydrographs", "Hydrographs/PGFIRO_hydrographs.html"),
-        ("OSFIRO hydrographs", "Hydrographs/OSFIRO_hydrographs.html"),
+        (f"{METHODS[0]} hydrographs", f"Hydrographs/{METHODS[0]}_hydrographs.html"),
+        (f"{METHODS[1]} hydrographs", f"Hydrographs/{METHODS[1]}_hydrographs.html"),
     )),
     ("Seasonal storage", (
         ("Duration curves · May 31 and September 1", "Duration/index.html"),
-        ("May 31 box plots · PGFIRO", "May31/PGFIRO.html"),
-        ("May 31 box plots · OSFIRO", "May31/OSFIRO.html"),
-        ("September 1 box plots · PGFIRO", "Sep01/PGFIRO.html"),
-        ("September 1 box plots · OSFIRO", "Sep01/OSFIRO.html"),
+        (f"May 31 box plots · {METHODS[0]}", f"May31/{METHODS[0]}.html"),
+        (f"May 31 box plots · {METHODS[1]}", f"May31/{METHODS[1]}.html"),
+        (f"September 1 box plots · {METHODS[0]}", f"Sep01/{METHODS[0]}.html"),
+        (f"September 1 box plots · {METHODS[1]}", f"Sep01/{METHODS[1]}.html"),
     )),
     ("Dry-year comparisons", (
         ("System storage vs. NOFIRO", "SalemFlow/system.html"),
@@ -62,6 +62,14 @@ def write_index(folder, existing_output=None):
         '<h1>WAT analysis</h1>'
         '<nav aria-label="Analysis reports">' + "".join(content) + '</nav>'
         '<details><summary>How the FIRO allocation schemes work</summary>'
+        + (
+        '<p><strong>FXFIRO</strong> uses the same allocation across components. Hills Creek and '
+        'Lookout Point share their joint limit. The remaining Salem capacity is distributed '
+        'among the other projects in proportion to conservation storage.</p>'
+        '<p><strong>SCFIRO</strong> holds the pair fixed and increases the common percentage '
+        'for the other projects by component, subject to local caps and daily downstream limits.</p>'
+        '<p><strong>NOFIRO</strong> is the baseline without FIRO or forecast prerelease.</p>'
+        if FIXED_SCALED else
         '<p><strong>PGFIRO (Progressive)</strong> starts with each reservoir’s local FIRO capability '
         'and optimizes under shared downstream limits.</p>'
         '<p><strong>OSFIRO (Optimized Shares)</strong> starts with downstream capacity shares based on '
@@ -86,7 +94,7 @@ def write_index(folder, existing_output=None):
         'Lookout Point–Hills Creek limit on each day. Curve area is measured in thousand acre-foot-days. '
         'For the constant-offset case (M), PGFIRO raises offsets from zero, while OSFIRO starts '
         'from the proportional shares. Both stop increasing an offset when a relevant limit binds.</p>'
-        '</details></html>',
+        ) + '</details></html>',
         encoding="utf-8",
     )
 

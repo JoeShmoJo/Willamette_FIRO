@@ -8,7 +8,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from compare_wat_may31 import COMPONENTS, METHODS, NOFIRO, PERIOD, matching_report
+from compare_wat_may31 import FAMILIES, FIXED_SCALED, COMPONENTS, METHODS, NOFIRO, PERIOD, matching_report
 from run_csv_por_plots import conservation_rule_curve
 
 
@@ -28,7 +28,7 @@ def archive_inputs(watershed, archive):
             case = f"{method}_{code}"
             archive_run(watershed, archive, case)
     baseline = Path("runs") / NOFIRO / PERIOD / f"{NOFIRO}-{PERIOD}.csv.gz"
-    if (watershed / baseline).is_file():
+    if FIXED_SCALED or (watershed / baseline).is_file():
         archive_run(watershed, archive, NOFIRO)
 
 
@@ -41,6 +41,8 @@ def archive_run(watershed, archive, case):
     copy_input(export, archive / relative)
     report, model = matching_report(export, case)
     compute = model.get("compute", {})
+    if FIXED_SCALED and not report:
+        raise ValueError(f"{case}: no matching compute report within 120 seconds of {export}")
     if report:
         destination = archive / folder / "modelReports" / report.name
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -52,13 +54,13 @@ def archive_run(watershed, archive, case):
         return
     method, code = case.split("_", 1)
     config = compute.get("effective_alternative_configuration") or {}
-    family = "Progressive" if method == "PGFIRO" else "OptimizedShares"
+    family = FAMILIES[method]
     path = PureWindowsPath(config.get("firoSpaceConfigCSV")
                            or f"scripts/externalRules/FIRO_SPACEConfig_{family}_{code}.csv")
     if path.is_absolute() or path.drive or ".." in path.parts:
         raise ValueError(f"{case}: cannot archive FIRO curve outside the watershed: {path}")
     relative_curve = Path(*path.parts)
-    if (watershed / relative_curve).is_file():
+    if FIXED_SCALED or (watershed / relative_curve).is_file():
         copy_input(watershed / relative_curve, archive / relative_curve)
 
 def main():
