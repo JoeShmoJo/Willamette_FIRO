@@ -52,7 +52,7 @@ def matching_report(csv_path, case):
     return path, model
 
 
-def load_case(csv_path, case, elevations, reference_ratings, month_day):
+def load_case(csv_path, case, elevations, reference_ratings, month_day, *, retain_deficits=False):
     reservoirs = list(elevations.index)
     columns = {f"{name}__Stor": name for name in reservoirs}
     daily = pd.read_csv(csv_path, usecols=["Timestamp", *columns]).rename(columns=columns)
@@ -67,7 +67,9 @@ def load_case(csv_path, case, elevations, reference_ratings, month_day):
     values = values.where(np.isfinite(values) & values.ge(0))
 
     thresholds, source, model = min_con_thresholds(csv_path, case, elevations, reference_ratings)
-    above = (values - thresholds).clip(lower=0) / 1000
+    above = (values - thresholds) / 1000
+    if not retain_deficits:
+        above = above.clip(lower=0)
     above[SYSTEM] = above.sum(axis=1, min_count=len(reservoirs))
     return above, source, model
 

@@ -12,7 +12,7 @@ from compare_wat_may31 import (
     shared_min_con_ratings,
 )
 
-DATES = {"May 31": (5, 31), "September 1": (9, 1)}
+DATES = {"May 15": (5, 15), "May 31": (5, 31), "September 1": (9, 1)}
 CFS_DAY_TO_KAF = 86400 / 43560 / 1000
 
 
@@ -45,7 +45,7 @@ def comparison(inputs, flows):
         samples = {}
         for case in [NOFIRO, *alternatives]:
             export = inputs / "runs" / case / PERIOD / f"{case}-{PERIOD}.csv.gz"
-            sample, _, _ = load_case(export, case, elevations, ratings, month_day)
+            sample, _, _ = load_case(export, case, elevations, ratings, month_day, retain_deficits=True)
             samples[case] = sample[locations]
         years = flows.index
         for sample in samples.values():
@@ -85,8 +85,8 @@ td.system,thead .system{border-left:2px solid #ccd9df;border-right:2px solid #cc
 <h1>Storage change by Salem flow rank</h1>
 <p>Years are ordered from lowest to highest cumulative Salem unregulated flow from February 1 through
 August 31. Flow volumes are in KAF. The two shorter periods show how much of that volume arrived before May.</p>
-<p>Each value compares storage above MinCon with NOFIRO in the same year. Percent change is
-100 × (FIRO storage − NOFIRO storage) / NOFIRO storage. Percent change is undefined when NOFIRO
+<p>Each value compares storage relative to MinCon (negative below MinCon) with NOFIRO in the same year. Percent change is
+100 × (FIRO storage − NOFIRO storage) / |NOFIRO storage|. Percent change is undefined when NOFIRO
 storage is zero. Each cell shows the signed change in KAF alongside the percent change. The System column uses the
 sum of reservoir storage before calculating the change.</p>
 <label>Storage date <select id="date"></select></label>
@@ -112,7 +112,7 @@ function render() {
   body.innerHTML = years.map(([year, total, early, late], i) => {
     const metrics = changes[alternative.value][i].map((delta, j) => {
       const base = baseline[i][j];
-      const percent = base === 0 ? '—' : change.format(100 * delta / base) + '%';
+      const percent = base === 0 ? '—' : change.format(100 * delta / Math.abs(base)) + '%';
       return '<td class="metric' + (j === 0 ? ' system' : '') + '" title="NOFIRO ' +
         base.toFixed(2) + ' KAF, FIRO ' + (base + delta).toFixed(2) + ' KAF">' +
         change.format(delta) + ' KAF <span class="percent">' + percent + '</span></td>';

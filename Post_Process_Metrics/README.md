@@ -19,8 +19,11 @@ alternative and a compute report within 120 seconds of each export.
 
 The Salem tables rank complete years by February 1 through August 31
 unregulated volume at Salem, driest first. The reservoir and system tables
-compare May 31 and September 1 storage against NOFIRO and include February–April
-and May–August volumes. The tributary table counts target misses through
+compare May 15, May 31 and September 1 storage against NOFIRO and include February–April
+and May–August volumes. These tables retain deficits below MinCon before summing.
+KAF change is FIRO minus NOFIRO. Percent change divides that difference by
+the magnitude of NOFIRO and multiplies by 100. Zero baselines show a dash.
+The tributary table counts target misses through
 December 1, so its complete years can differ. Review the settings audit
 before interpreting the changes.
 

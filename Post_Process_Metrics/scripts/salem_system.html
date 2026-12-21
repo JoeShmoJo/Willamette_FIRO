@@ -21,7 +21,8 @@ td span{color:#425b70;margin-left:.4em}
 </style>
 <nav><a href="../index.html">WAT analysis</a> · <a href="index.html">Reservoir storage table</a> · <a href="tributary.html">Tributary target misses</a></nav>
 <h1>System storage change by Salem flow rank</h1>
-<p>Each alternative shows the change in system storage above MinCon from NOFIRO for the same year and date.
+<p>Each alternative shows the change in system storage relative to MinCon from NOFIRO for the same year and date.
+Storage below MinCon counts as negative. Percent change is 100 × (FIRO − NOFIRO) / |NOFIRO|. A dash indicates a zero baseline.
 Click a column heading to sort. Salem rank 1 is the driest by February–August unregulated volume.</p>
 <label>Storage date <select id="date"></select></label>
 <label>Sort alternative columns by <select id="metric"><option value="kaf">KAF change</option><option value="percent">Percent change</option></select></label>
@@ -53,7 +54,7 @@ function render() {
     sort = 'Salem rank';
     direction = 1;
   }
-  const percent = (delta, base) => base === 0 ? null : 100 * delta / base;
+  const percent = (delta, base) => base === 0 ? null : 100 * delta / Math.abs(base);
   function sortValue(i) {
     const column = fixed.indexOf(sort);
     if (column === 0) return i + 1;
