@@ -17,6 +17,16 @@ alternative and a compute report within 120 seconds of each export.
 * `outputs/wat/<timestamp>/index.html` opens the offline report. Keep the
   report subfolders together when sharing it. Each run gets a fresh directory.
 
+In each storage and outflow plot, select **Driest to wettest** to order
+years by the same February–August Salem volume as the tables. Switching
+order keeps the checked years. **Driest year** and **5 driest** replace
+the selection. Incomplete flow seasons remain selectable at the end.
+The plots use the archived Daily_Unreg.csv when available.
+
+Reference tables live in `shared/common_data` at the repository root.
+Project definitions come from `FIRO_COMPONENTS/data/01_projects_physical.csv`.
+Keep run inputs, model metadata and local configuration with this analysis.
+
 The Salem tables rank complete years by February 1 through August 31
 unregulated volume at Salem, driest first. The reservoir and system tables
 compare May 15, May 31 and September 1 storage against NOFIRO and include February–April
@@ -108,7 +118,7 @@ Outputs are ignored under `outputs/por_inventory/`:
   elevations. Big Cliff has no ramp elevations in the supplied table.
 - `duration_plots.html`: self-contained, offline daily elevation and outflow
   exceedance curves for each reservoir. Dashed lines on the elevation plots mark
-  boat ramps from `data/boat_ramp_elevations.csv`. Hover over a line for each
+  boat ramps from `shared/common_data/boat_ramp_elevations.csv`. Hover over a line for each
   case's percentage of valid days strictly above that elevation. Ramps at the
   same elevation share a line and are listed together. Each curve uses its own
   available days. Check coverage before comparing different periods. The ramp
@@ -220,7 +230,7 @@ The distributions use complete paired water years or recreation
 seasons. For daily pool elevation duration curves, use the separate elevation
 report described above.
 
-`data/flood_flow_thresholds.csv` holds editable action/bankfull, flood, and major
+`shared/common_data/flood_flow_thresholds.csv` holds editable action/bankfull, flood, and major
 flood thresholds in cfs for the 11 control points, along with the corresponding
 DSS routed-flow location names. Use `--flood-thresholds` to supply a separate
 CSV with the same columns. **Flood Control / All threshold levels** shows
@@ -273,7 +283,7 @@ using its documented year-type selection.
 ## Boat ramp inputs
 
 `python Post_Process_Metrics/scripts/convert_boat_ramps.py` converts the supplied
-`data/Boat_Ramp_Elevations.xlsx` to `data/boat_ramp_elevations.csv`: one row per
+`shared/common_data/Boat_Ramp_Elevations.xlsx` to `shared/common_data/boat_ramp_elevations.csv`: one row per
 ramp, with basin, normalized reservoir name, ramp name, elevation in feet, and
 source sheet/row. It preserves all 36 ramps at 12 reservoirs, including separate
 ramps sharing an elevation. `Fall Ck` is normalized to `Fall Creek`; trailing

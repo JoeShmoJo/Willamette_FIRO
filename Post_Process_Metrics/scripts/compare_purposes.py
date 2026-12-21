@@ -311,7 +311,7 @@ def main():
     parser.add_argument('--last-year', type=int)
     parser.add_argument('--storage-season', nargs=2, metavar=('START_MM-DD', 'END_MM-DD'),
                         help='Season used to find the shared storage zero. Defaults to the configured season.')
-    parser.add_argument('--flood-thresholds', type=Path, default=ROOT/'data/flood_flow_thresholds.csv')
+    parser.add_argument('--flood-thresholds', type=Path, default=ROOT.parent / 'shared/common_data/flood_flow_thresholds.csv')
     parser.add_argument('--esa-minimums', type=Path,
                         default=ROOT/'data/model_metadata/scripts/externalRules/MinFlowConfig.csv',
                         help='Recurring tributary BiOp minimum-flow schedule (cfs).')

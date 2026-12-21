@@ -11,6 +11,7 @@ from plotly.offline import get_plotlyjs
 
 from run_csv_por_plots import captured_firo_target, conservation_storage_ratings
 
+from rank_wat_storage import rank_flow
 from compare_wat_may31 import (
     FAMILIES, COMPONENTS, METHODS, NOFIRO, PERIOD, REPO, SYSTEM, min_con_thresholds,
     read_min_con, shared_min_con_ratings,
@@ -126,7 +127,7 @@ def storage_curves(curves, ratings):
 
 
 PAGE_SCRIPT = """
-const {targets, rules, systemRules, methods, elevationScales} = JSON.parse(document.getElementById('data').textContent);
+const {targets, rules, systemRules, methods, elevationScales, salem} = JSON.parse(document.getElementById('data').textContent);
 const data = window.watSeries;
 const components = document.getElementById('components');
 const schemes = document.getElementById('schemes');
@@ -275,6 +276,35 @@ schemes?.addEventListener('change',redraw);
 baseline?.addEventListener('change',redraw);
 components.addEventListener('change',redraw);
 years.addEventListener('change',redraw);
+const order = document.getElementById('year-order');
+const boxes = Array.from(years.querySelectorAll('input'));
+const ranked = boxes.filter(box => Number.isFinite(salem[box.value]))
+    .sort((a,b) => salem[a.value] - salem[b.value] || a.value - b.value);
+const unranked = boxes.filter(box => !Number.isFinite(salem[box.value]));
+function orderYears() {
+    const dry = order.value === 'dry';
+    (dry ? ranked.concat(unranked) : boxes).forEach((box,i) => {
+        const label = box.parentElement;
+        const volume = salem[box.value];
+        const text = Number.isFinite(volume)
+            ? '#' + (i+1) + '  ' + box.value + ' · ' + volume.toLocaleString('en-US',{maximumFractionDigits:1})
+            : box.value + ' · unranked';
+        label.lastChild.textContent = ' ' + (dry ? text : box.value);
+        years.appendChild(label);
+    });
+    years.scrollTop = 0;
+    redraw();
+}
+order.addEventListener('change', orderYears);
+function selectDriest(count) {
+    if (count) order.value = 'dry';
+    const chosen = new Set(ranked.slice(0,count));
+    boxes.forEach(box => box.checked = chosen.has(box));
+    orderYears();
+}
+document.getElementById('dry-one').onclick = () => selectDriest(1);
+document.getElementById('dry-five').onclick = () => selectDriest(5);
+document.getElementById('clear-years').onclick = () => selectDriest(0);
 sections.forEach(section => section.addEventListener('toggle', () => {
     if (section.open) requestAnimationFrame(() => draw(section));
 }));
@@ -282,7 +312,7 @@ redraw();
 """
 
 
-def write_page(path, title, methods, data, locations, provenance, missing, targets, rules, system_rules, elevation_scales):
+def write_page(path, title, methods, data, locations, provenance, missing, targets, rules, system_rules, elevation_scales, salem):
     def checks(values, selected):
         return "".join(f'<label><input type="checkbox" value="{value}"'
                        f'{" checked" if value in selected else ""}> {value}</label>' for value in values)
@@ -300,7 +330,7 @@ def write_page(path, title, methods, data, locations, provenance, missing, targe
     details = "".join(f"<li>{escape(case)}: {escape(note)}</li>" for case, note in provenance.items())
     warning = f'<p>Unavailable cases: {escape(", ".join(missing))}.</p>' if missing else ""
     payload = json.dumps(dict(targets=targets, rules=rules, systemRules=system_rules, methods=methods,
-                              elevationScales=elevation_scales),
+                              elevationScales=elevation_scales, salem=salem),
                          separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
     data_scripts = '<script>window.watSeries = {};</script>' + "".join(
         f'<script src="data/{case}.js"></script>' for case in data
@@ -328,6 +358,8 @@ def write_page(path, title, methods, data, locations, provenance, missing, targe
         '.selection-ribbon{position:sticky;top:0;z-index:100;background:#fff;'
         'padding:.4rem 0;border-bottom:1px solid #dbe3ea;max-height:45vh;overflow:auto}'
         '#schemes,#components,#years{display:flex;gap:5px 14px;flex-wrap:wrap}'
+        '.year-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:.5rem 0}'
+        '.year-tools select,.year-tools button{font:inherit;padding:3px 7px;cursor:pointer}'
         '#years{max-height:24vh;overflow:auto;padding:.25rem 0}'
         '#status:empty{display:none}'
         'fieldset{border:0;padding:0;margin:.6rem 0}legend,summary{font-weight:600}'
@@ -337,7 +369,12 @@ def write_page(path, title, methods, data, locations, provenance, missing, targe
         '<div class="selection-ribbon" role="region" aria-label="Hydrograph selections">'
         + scheme_controls + baseline_control + '<fieldset><legend>FIRO components</legend><div id="components">'
         + checks(codes, codes[:1]) + '</div></fieldset>'
-        '<details open><summary id="year-summary">Years</summary><div id="years">'
+        '<details open><summary id="year-summary">Years</summary>'
+        '<div class="year-tools"><label>Year order <select id="year-order">'
+        '<option value="calendar">Calendar year</option><option value="dry">Driest to wettest</option>'
+        '</select></label><button id="dry-one">Driest year</button><button id="dry-five">5 driest</button>'
+        '<button id="clear-years">Clear years</button> Salem unregulated volume · Feb–Aug (KAF)</div>'
+        '<div id="years">'
         + checks(years, [start_year]) + '</div></details>'
         '<p id="status" aria-live="polite"></p></div>'
         '<p>Calendar years set the color. Components set the line style. ' + scheme_note +
@@ -362,6 +399,10 @@ def main():
     parser.add_argument("watershed", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    flow = args.watershed / "Daily_Unreg.csv"
+    if not flow.is_file():
+        flow = REPO / "shared/common_data/Daily_Unreg.csv"
+    salem = rank_flow(flow, "Date", "SLM_Unreg", "cfs")["Feb–Aug"].to_dict()
     projects = pd.read_csv(REPO / "FIRO_COMPONENTS/data/01_projects_physical.csv")
     reservoirs = list(projects.project_name)
     _, elevations = read_min_con(args.watershed, reservoirs)
@@ -436,7 +477,7 @@ def main():
         baseline_rules = {NOFIRO: all_system_rules[NOFIRO]} if NOFIRO in all_system_rules else {}
         write_page(path, method, [method], {**baseline_data, **data}, locations,
                    {**baseline_notes, **provenance}, missing, targets, display_rules,
-                   {**baseline_rules, **system_rules}, elevation_scales)
+                   {**baseline_rules, **system_rules}, elevation_scales, salem)
         print(path)
         all_data.update(data)
         all_provenance.update(provenance)
@@ -446,7 +487,7 @@ def main():
         all_locations.extend(name for name in locations if name not in all_locations)
     path = args.output / "Comparison_hydrographs.html"
     write_page(path, " and ".join(METHODS), METHODS, all_data, all_locations, all_provenance,
-               all_missing, all_targets, display_rules, all_system_rules, elevation_scales)
+               all_missing, all_targets, display_rules, all_system_rules, elevation_scales, salem)
     print(path)
 
 

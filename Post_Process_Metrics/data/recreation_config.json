@@ -2,7 +2,7 @@
   "season": {"type": "fixed", "start": "02-01", "end": "12-01"},
   "first_year": 1991,
   "last_year": 2000,
-  "ramps": "boat_ramp_elevations.csv",
+  "ramps": "../../shared/common_data/boat_ramp_elevations.csv",
   "cases": [
     {
       "name": "Baseline",

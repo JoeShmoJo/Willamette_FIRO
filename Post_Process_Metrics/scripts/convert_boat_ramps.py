@@ -83,7 +83,7 @@ def convert(source, output):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--input', type=Path, default=ROOT/'data/Boat_Ramp_Elevations.xlsx')
-    parser.add_argument('--output', type=Path, default=ROOT/'data')
+    parser.add_argument('--input', type=Path, default=ROOT.parent / 'shared/common_data/Boat_Ramp_Elevations.xlsx')
+    parser.add_argument('--output', type=Path, default=ROOT.parent / 'shared/common_data')
     args = parser.parse_args()
     convert(args.input, args.output)

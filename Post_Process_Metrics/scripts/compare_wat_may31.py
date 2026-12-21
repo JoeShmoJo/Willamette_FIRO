@@ -14,7 +14,7 @@ from plotly.subplots import make_subplots
 
 from run_csv_por_plots import conservation_storage_ratings
 
-REPO = Path(__file__).resolve().parents[1] / "data/wat_reference"
+REPO = Path(__file__).resolve().parents[2]
 FAMILIES = {"FXFIRO": "Fixed", "SCFIRO": "Scaled"}
 METHODS = tuple(FAMILIES)
 NOFIRO = "NOFIRO"

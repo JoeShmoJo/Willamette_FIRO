@@ -516,8 +516,8 @@ def build(prior, output, target_directory=None, fits_files=None, *, stacked_url=
     annual['status'] = annual.purpose.map({'Hydropower':'Powerhouse-first capacity estimate',
                                          'Flood Control':'Outflow strictly above the exported curve'})
     labels = ('Baseline', 'Alternative')
-    ramps = pd.read_csv(ROOT/'data/boat_ramp_elevations.csv')
-    thresholds = pd.read_csv(ROOT/'data/flood_flow_thresholds.csv').query("location != 'Eugene'")
+    ramps = pd.read_csv(ROOT.parent / 'shared/common_data/boat_ramp_elevations.csv')
+    thresholds = pd.read_csv(ROOT.parent / 'shared/common_data/flood_flow_thresholds.csv').query("location != 'Eugene'")
     biop_schedule = pd.read_csv(ROOT/'data/model_metadata/scripts/externalRules/MinFlowConfig.csv',
                                 comment='#').set_index(['Month', 'Day'])
     records, targets, metrics, routed, models = {}, {}, [], {}, {}
@@ -751,7 +751,7 @@ def conservation_rule_curve(target_directory):
 
 def write_csv_overlays(output, records, targets, baseline, target_directory=None, *, trial_controls=False):
     project_data = ROOT/'data/model_metadata/scripts/externalSVs/BasicProjectData.csv'
-    ramps = pd.read_csv(ROOT/'data/boat_ramp_elevations.csv')
+    ramps = pd.read_csv(ROOT.parent / 'shared/common_data/boat_ramp_elevations.csv')
     rule_path, rule_curve = conservation_rule_curve(target_directory)
     storage_axes = {name.casefold(): rating for name, rating in conservation_storage_ratings(baseline, rule_curve).items()}
 

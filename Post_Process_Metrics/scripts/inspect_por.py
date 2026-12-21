@@ -189,7 +189,7 @@ def main():
     labels = [case[0] for case in cases]
     if len(set(labels)) != len(labels) or any(not s.replace('_', '').replace('-', '').isalnum() for s in labels):
         parser.error('Case labels must be unique and contain only letters, numbers, underscores or hyphens.')
-    ramps = pd.read_csv(ROOT / 'data/boat_ramp_elevations.csv')
+    ramps = pd.read_csv(ROOT.parent / 'shared/common_data/boat_ramp_elevations.csv')
     ramp_reservoirs = ramps.reservoir.str.casefold()
     args.output.mkdir(parents=True, exist_ok=True)
     if args.simulation_dss:
