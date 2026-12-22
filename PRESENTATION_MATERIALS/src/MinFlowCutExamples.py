@@ -45,13 +45,13 @@ from WCD_Cartoon_Plots import cartoonWCD, elevToStor
 RESSIM_DIR = SHARED_DATA / "ressim_output/2026_11_04"
 
 CSV_Dict = {"Meet Full Demand": "FIRO_Base_NoMinFlowCuts_2015.gz",
-            "With Cuts": "FIRO_Base_2015.gz",
+            "With Reductions": "FIRO_Base_2015.gz",
 #            "With FIRO": "FIRO_Test.gz",
             "Observed": "DET_OBS.csv"
             }
 
 colorDict = {"Meet Full Demand": "tab:blue",
-            "With Cuts": "tab:orange",
+            "With Reductions": "tab:orange",
 #            "With FIRO": "FIRO_Test.gz",
             "Observed": "tab:green"
             }
@@ -75,9 +75,11 @@ def plotElevsOnCartoon():
                              endDT=endDate,
                              showSurcharge=False)
         for altName, dfResSim in dfResSimDict.items():
+            if altName=="With Reductions": continue
             startDt2000 = datetime.datetime(2000, dfResSim["Timestamp"].iloc[0].month, dfResSim["Timestamp"].iloc[0].day)
             xValues = pd.date_range(startDt2000, startDt2000+timedelta(days=len(dfResSim)-1))
             ax.plot(xValues, elevToStor(dfResSim[f"{resvName}__Elev"], resvName), label=altName, color=colorDict[altName])
+            
         ax.legend(loc="upper left")
 
 def plotReleases():   
@@ -131,7 +133,7 @@ pct = 0.76
 df = pd.DataFrame({
     'In-Stream Flow': [1200, 1200*pct],
     'Consumptive Uses': [226, 226*pct],
-    }, index=['Meet Full Demand', 'With Cuts'])
+    }, index=['Meet Full Demand', 'With Reductions'])
 
 # Set stacked=True for stacked bars, or stacked=False for grouped bars
 ax = df.plot(kind='bar', stacked=True, figsize=(8, 5), rot=0)
