@@ -67,6 +67,7 @@ md_list = [(d.month, d.day) for d in dates_range]
 CFSD_TO_KAF = 86400 / 43560 / 1000
 
 dfs = []
+dfsYhat = []
 for locName in RESV_LIST:
     print(locName)
     #Extract antecedent volumes (30 days) and target volumes (to Sep 30) for each day
@@ -158,9 +159,68 @@ for locName in RESV_LIST:
     )
     
     dfs.append(df_report)
+    
+    # 6. Get the yhat for all locations for all dates (forecasts using the regressions)
+    #One column for each location representing the regression output using the previous 30-day unreg volume. 
+    #Also a column for date issued (including year, month, day)
+
+    # 6. Get the yhat for all locations for all dates (forecasts using the regressions)
+    #One column for each location representing the regression output using the previous 30-day unreg volume.
+    #Also a column for date issued (including year, month, day)
+    yhat_list = []
+    for yr in years:
+        year_data = df_clean[df_clean['Year'] == yr]
+        season_data_yr = year_data[(year_data['Date'].dt.month >= 4) & (year_data['Date'].dt.month <= 9)]
+        if len(season_data_yr) != num_dates_to_process:
+            continue
+
+        march_data = year_data[year_data['Date'].dt.month == 3]
+        if len(march_data) < 30:
+            continue
+
+        start_date = pd.to_datetime(f"{yr}-03-01")
+        end_date = pd.to_datetime(f"{yr}-09-30")
+        seq_data = df_clean.loc[start_date:end_date]
+
+        dates_yr = pd.date_range(f"{yr}-04-01", f"{yr}-09-30")
+        flows_series = seq_data[locName] * CFSD_TO_KAF
+
+        for idx, d_yr in enumerate(dates_yr):
+            pred_start = d_yr - pd.Timedelta(days=30)
+            pred_end = d_yr - pd.Timedelta(days=1)
+            pred_vol = flows_series.loc[pred_start:pred_end].sum()
+
+            slope_row = df_raw[df_raw['DayIndex'] == idx]
+            if not slope_row.empty:
+                slope = slope_row['slope_adj'].values[0]
+                intercept = slope_row['intercept_adj'].values[0]
+                yhat = slope * pred_vol + intercept
+            else:
+                yhat = np.nan
+
+            yhat_list.append({
+                'Year': yr,
+                'Month': d_yr.month,
+                'Day': d_yr.day,
+                'Date': d_yr.strftime('%Y-%m-%d'),
+                locName: yhat
+            })
+    df_yhat_loc = pd.DataFrame(yhat_list)
+    dfsYhat.append(df_yhat_loc)
 
 # Combine all locations
 df_final_report = pd.concat(dfs, ignore_index=True)
+
+df_yHat = None
+if dfsYhat:
+    df_yHat = dfsYhat[0]
+    for df_loc in dfsYhat[1:]:
+        df_yHat = pd.merge(df_yHat, df_loc, on=['Year', 'Month', 'Day', 'Date'], how='outer')
+
+# Save predicted volumes to CSV
+OUT_YHAT_CSV = OUTPUT_DIRECTORY / "PredictedResidualVolumes.csv"
+if df_yHat is not None:
+    df_yHat.to_csv(OUT_YHAT_CSV, index=False)
 
 #Write to CSV
 #df_final_report.to_csv(OUT_CSV, index=False)
